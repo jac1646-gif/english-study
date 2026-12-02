@@ -1,0 +1,82 @@
+import { db, type Stage } from '../db/db'
+import { addDays, today } from './date'
+
+export const STAGE_NAME: Record<Stage, string> = {
+  1: '기초',
+  2: '생활·중급',
+  3: '토플 입문',
+  4: '토플 실전',
+}
+
+export interface RoutineStep {
+  key: 'review' | 'words' | 'dictation' | 'conversation' | 'writing'
+  title: string
+  minutes: number
+  ready: boolean
+}
+
+/** 단계별 하루 루틴 (약 90분). 사이트가 정해준다. */
+export function routineFor(stage: Stage): RoutineStep[] {
+  const base: Record<Stage, number[]> = {
+    // 복습, 단어, 받아쓰기, 회화, 작문
+    1: [15, 20, 20, 20, 15],
+    2: [15, 15, 20, 25, 15],
+    3: [15, 15, 20, 20, 20],
+    4: [10, 10, 20, 25, 25],
+  }
+  const m = base[stage]
+  return [
+    { key: 'review', title: '오늘의 복습', minutes: m[0], ready: true },
+    { key: 'words', title: '새 단어 + 단어 테스트', minutes: m[1], ready: true },
+    { key: 'dictation', title: '리스닝 받아쓰기', minutes: m[2], ready: false },
+    { key: 'conversation', title: 'AI 음성 회화', minutes: m[3], ready: false },
+    { key: 'writing', title: '일기 쓰기 + 첨삭', minutes: m[4], ready: false },
+  ]
+}
+
+export interface GradCondition {
+  label: string
+  current: number | null // 0~1, null = 아직 측정 불가
+  target: number
+  note?: string
+}
+
+/** 최근 14일 단어 테스트·복습 정답률 */
+export async function recentWordAccuracy(): Promise<{ rate: number | null; total: number }> {
+  const from = addDays(today(), -13)
+  const ss = await db.sessions.where('date').aboveOrEqual(from).toArray()
+  let c = 0
+  let t = 0
+  for (const s of ss) {
+    if ((s.activity === 'test' || s.activity === 'review') && s.total) {
+      c += s.correct ?? 0
+      t += s.total
+    }
+  }
+  return { rate: t >= 30 ? c / t : null, total: t }
+}
+
+export async function graduationStatus(stage: Stage): Promise<GradCondition[]> {
+  if (stage !== 1) return []
+  const acc = await recentWordAccuracy()
+  const stageWords = await db.words.where('stage').equals(1).count()
+  const known = (await db.words.where('status').equals('known').toArray()).filter(
+    (w) => w.stage === 1,
+  ).length
+  return [
+    {
+      label: '기본 단어 익히기',
+      current: stageWords ? known / stageWords : 0,
+      target: 0.8,
+      note: `${known} / ${stageWords}개`,
+    },
+    {
+      label: '단어 정답률 (최근 14일)',
+      current: acc.rate,
+      target: 0.85,
+      note: acc.rate == null ? `문제 ${acc.total}/30개 풀면 계산돼요` : undefined,
+    },
+    { label: '받아쓰기 정확도', current: null, target: 0.8, note: '다음 단계 기능' },
+    { label: '일기 오류 문장당 1개 이하', current: null, target: 1, note: '다음 단계 기능' },
+  ]
+}

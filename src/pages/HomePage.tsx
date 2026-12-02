@@ -1,0 +1,174 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../db/db'
+import { go } from '../App'
+import { formatKoDate, formatMinutes, today } from '../lib/date'
+import { ATTEND_MIN_SEC, computeStreak, isAttended } from '../lib/log'
+import { useSettings } from '../lib/settings'
+import { dueMistakes } from '../lib/srs'
+import { graduationStatus, routineFor, STAGE_NAME } from '../lib/stage'
+import { wordsIntroducedToday } from '../lib/words'
+
+export function HomePage() {
+  const settings = useSettings()
+  const t = today()
+  const day = useLiveQuery(() => db.days.get(t), [t])
+  const allDays = useLiveQuery(() => db.days.toArray())
+  const due = useLiveQuery(dueMistakes)
+  const learnedToday = useLiveQuery(wordsIntroducedToday)
+  const testsToday = useLiveQuery(() =>
+    db.sessions.where('date').equals(t).filter((s) => s.activity === 'test').count(),
+  )
+  const grad = useLiveQuery(
+    () => (settings ? graduationStatus(settings.stage) : Promise.resolve([])),
+    [settings?.stage],
+  )
+
+  if (!settings || !allDays || !due || !learnedToday) return null
+
+  const streak = computeStreak(new Map(allDays.map((d) => [d.date, d])))
+  const studySec = day?.studySec ?? 0
+  const attended = isAttended(day)
+  const steps = routineFor(settings.stage)
+
+  const reviewDone = day?.reviewDone === 1
+  const wordsDone = learnedToday.length >= settings.dailyNewWords && (testsToday ?? 0) > 0
+
+  function status(key: string): { text: string; done: boolean } {
+    if (key === 'review') {
+      if (reviewDone) return { text: '완료', done: true }
+      if (due!.length === 0) return { text: '오늘 복습할 오답이 없어요', done: true }
+      return { text: `복습할 것 ${due!.length}개`, done: false }
+    }
+    if (key === 'words') {
+      if (wordsDone) return { text: '완료', done: true }
+      if (learnedToday!.length >= settings!.dailyNewWords)
+        return { text: '단어 학습 완료 · 테스트 남음', done: false }
+      return {
+        text: `새 단어 ${learnedToday!.length} / ${settings!.dailyNewWords}`,
+        done: false,
+      }
+    }
+    return { text: '준비 중 (다음 단계에서 추가)', done: false }
+  }
+
+  function start(key: string) {
+    if (key === 'review') go('review')
+    else if (key === 'words') {
+      if (learnedToday!.length >= settings!.dailyNewWords) go('test', { set: 'today' })
+      else go('learn')
+    }
+  }
+
+  const next = steps.find((s) => s.ready && !status(s.key).done)
+
+  return (
+    <div className="page">
+      <header className="page-head">
+        <div>
+          <h1>{formatKoDate(t)}</h1>
+          <p className="muted">
+            {STAGE_NAME[settings.stage]} 단계 · 오늘 루틴 약{' '}
+            {steps.reduce((a, s) => a + s.minutes, 0)}분
+          </p>
+        </div>
+        {next && (
+          <button className="btn big" onClick={() => start(next.key)}>
+            {next.title} 시작 →
+          </button>
+        )}
+      </header>
+
+      <div className="grid3">
+        <div className="card stat">
+          <div className="stat-label">오늘 출석</div>
+          <div className={`stat-value ${attended ? 'good' : ''}`}>
+            {attended ? '출석 완료 ✅' : '아직이에요'}
+          </div>
+          <div className="muted small">
+            복습을 끝내거나 30분 이상 공부하면 출석이에요
+          </div>
+        </div>
+        <div className="card stat">
+          <div className="stat-label">오늘 공부 시간</div>
+          <div className="stat-value">{formatMinutes(studySec)}</div>
+          <div className="bar">
+            <div style={{ width: `${Math.min(100, (studySec / ATTEND_MIN_SEC) * 100)}%` }} />
+          </div>
+        </div>
+        <div className="card stat">
+          <div className="stat-label">연속 출석</div>
+          <div className="stat-value">🔥 {streak}일</div>
+          <a className="muted small" href="#/records">
+            달력 보기 →
+          </a>
+        </div>
+      </div>
+
+      <section className="card">
+        <h2>오늘의 루틴</h2>
+        <ol className="routine">
+          {steps.map((s, i) => {
+            const st = status(s.key)
+            return (
+              <li key={s.key} className={`${st.done ? 'done' : ''} ${s.ready ? '' : 'soon'}`}>
+                <span className="r-num">{st.done ? '✓' : i + 1}</span>
+                <div className="r-body">
+                  <div className="r-title">
+                    {s.title} <span className="muted">{s.minutes}분</span>
+                  </div>
+                  <div className="muted small">{st.text}</div>
+                </div>
+                {s.ready && !st.done && (
+                  <button className="btn ghost" onClick={() => start(s.key)}>
+                    시작
+                  </button>
+                )}
+              </li>
+            )
+          })}
+        </ol>
+        <p className="muted small">
+          복습을 먼저 하고 새 학습을 하는 순서예요. 받아쓰기·회화·작문은 다음 단계에서
+          만들어져요. 그때까지는 1, 2번을 충분히 해 주세요.
+        </p>
+      </section>
+
+      {grad && grad.length > 0 && (
+        <section className="card">
+          <h2>{STAGE_NAME[settings.stage]} 단계 졸업 조건</h2>
+          <p className="muted small">
+            기간은 상관없어요. 조건을 모두 채우면 다음 단계로 가자고 알려 드릴게요.
+          </p>
+          <ul className="grad">
+            {grad.map((g) => {
+              const pct = g.current == null ? null : Math.round(g.current * 100)
+              const ok =
+                g.current != null &&
+                (g.target <= 1 && g.label.includes('오류') ? false : g.current >= g.target)
+              return (
+                <li key={g.label}>
+                  <div className="g-row">
+                    <span>
+                      {ok ? '✅ ' : ''}
+                      {g.label}
+                    </span>
+                    <span className="muted">
+                      {pct != null ? `${pct}%` : '-'}
+                      {g.label.includes('오류') ? '' : ` / 목표 ${Math.round(g.target * 100)}%`}
+                    </span>
+                  </div>
+                  {pct != null && (
+                    <div className="bar">
+                      <div style={{ width: `${Math.min(100, pct)}%` }} />
+                    </div>
+                  )}
+                  {g.note && <div className="muted small">{g.note}</div>}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+    </div>
+  )
+}

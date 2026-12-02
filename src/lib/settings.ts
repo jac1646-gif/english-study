@@ -1,0 +1,43 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db, type Stage } from '../db/db'
+import { DEFAULT_GEMINI_MODEL, GeminiProvider } from '../ai/gemini'
+import { AIError, type AIProvider } from '../ai/provider'
+
+export interface AppSettings {
+  geminiKey: string
+  geminiModel: string
+  stage: Stage
+  dailyNewWords: number
+}
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  geminiKey: '',
+  geminiModel: DEFAULT_GEMINI_MODEL,
+  stage: 1,
+  dailyNewWords: 10,
+}
+
+export async function getSettings(): Promise<AppSettings> {
+  const rows = await db.settings.toArray()
+  const s: Record<string, unknown> = { ...DEFAULT_SETTINGS }
+  for (const r of rows) s[r.key] = r.value
+  return s as unknown as AppSettings
+}
+
+export async function setSetting<K extends keyof AppSettings>(
+  key: K,
+  value: AppSettings[K],
+): Promise<void> {
+  await db.settings.put({ key, value })
+}
+
+export function useSettings(): AppSettings | undefined {
+  return useLiveQuery(getSettings)
+}
+
+export async function getProvider(): Promise<AIProvider> {
+  const s = await getSettings()
+  if (!s.geminiKey)
+    throw new AIError('AI 기능을 쓰려면 설정에서 Gemini API 키를 먼저 넣어 주세요.')
+  return new GeminiProvider(s.geminiKey, s.geminiModel || DEFAULT_GEMINI_MODEL)
+}

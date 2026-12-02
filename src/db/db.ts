@@ -1,0 +1,115 @@
+import Dexie, { type EntityTable } from 'dexie'
+
+/**
+ * 데이터 모델
+ * - words: 단어장 (기본 단어 + 직접 추가)
+ * - mistakes: 통합 오답 노트. 단어/받아쓰기/회화/작문 오답이 모두 여기 모인다.
+ * - sessions: 학습 기록 한 건 (어떤 활동을 몇 초 했고 정답률이 얼마였는지)
+ * - days: 날짜별 요약 (공부 시간, 복습 완료, 쉬는 날 사용) → 출석 계산에 사용
+ * - settings: 키-값 설정 (API 키, 현재 단계 등)
+ */
+
+export type Stage = 1 | 2 | 3 | 4
+
+export type WordStatus = 'new' | 'learning' | 'known'
+
+export interface Word {
+  id?: number
+  word: string
+  meaning: string // 한국어 뜻
+  pos?: string // 품사
+  topic?: string
+  stage: Stage
+  source: 'core' | 'custom' | 'ai'
+  example?: string
+  exampleKo?: string
+  status: WordStatus
+  introducedAt?: number // 처음 학습한 시각
+  correct: number
+  wrong: number
+  createdAt: number
+}
+
+/** 오답 종류. 이후 단계 기능도 같은 테이블을 사용한다. */
+export type MistakeKind = 'word' | 'dictation' | 'conversation' | 'writing'
+
+/** 단어 오답의 테스트 유형 */
+export type TestType = 'en2ko' | 'ko2en' | 'listen' | 'blank'
+
+export interface Mistake {
+  id?: number
+  kind: MistakeKind
+  /** 단어 오답이면 word id. 다른 종류는 해당 기록 id */
+  refId?: number
+  testType?: TestType
+  /** 문제 (단어, 문장, 내가 쓴 틀린 문장 등) */
+  prompt: string
+  /** 정답 / 고친 문장 */
+  answer: string
+  /** 내가 쓴 답 */
+  userAnswer?: string
+  /** 한국어 설명 */
+  note?: string
+  /** 오류 유형 통계용 (예: 관사, 시제, 철자) */
+  category?: string
+  createdAt: number
+  /** 다음 복습 날짜 (YYYY-MM-DD) */
+  dueDate: string
+  /** 간격 단계 인덱스 (INTERVALS 참조) */
+  step: number
+  /** 연속 정답 수. 3이면 졸업 */
+  streak: number
+  wrongCount: number
+  graduated: 0 | 1
+  lastReviewedAt?: number
+}
+
+export type Activity =
+  | 'review'
+  | 'learn'
+  | 'test'
+  | 'dictation'
+  | 'conversation'
+  | 'writing'
+
+export interface Session {
+  id?: number
+  date: string // YYYY-MM-DD
+  activity: Activity
+  startedAt: number
+  durationSec: number
+  correct?: number
+  total?: number
+  /** 자유 형식 요약 (예: "새 단어 10개") */
+  summary?: string
+  /** 회화 전문, 작문 원본 등. 이후 단계용 */
+  payload?: unknown
+}
+
+export interface Day {
+  date: string // YYYY-MM-DD (PK)
+  studySec: number
+  reviewDone: 0 | 1
+  restPass: 0 | 1
+}
+
+export interface Setting {
+  key: string
+  value: unknown
+}
+
+export const db = new Dexie('english-study') as Dexie & {
+  words: EntityTable<Word, 'id'>
+  mistakes: EntityTable<Mistake, 'id'>
+  sessions: EntityTable<Session, 'id'>
+  days: EntityTable<Day, 'date'>
+  settings: EntityTable<Setting, 'key'>
+}
+
+db.version(1).stores({
+  words: '++id, &word, stage, status, source, introducedAt, createdAt',
+  mistakes: '++id, kind, refId, dueDate, graduated, createdAt, [kind+refId]',
+  sessions: '++id, date, activity, startedAt',
+  days: 'date',
+  settings: 'key',
+})
