@@ -20,7 +20,7 @@
   --radius: 18px;
   --display: 'Bagel Fat One', 'Black Han Sans', 'Arial Black', sans-serif;
   --body: 'NanumSquareNeo', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
-  --mono: 'Space Mono', ui-monospace, monospace;
+  --mono: 'Space Mono', 'NanumSquareNeo', ui-monospace, monospace;
   /* 예전 변수 이름 호환 */
   --text: var(--ink);
   --accent: var(--blue);
@@ -124,7 +124,7 @@ a { color: var(--blue); font-weight: 700; }
 .grid3 .stat:nth-child(2) { background: var(--yellow); }
 .grid3 .stat:nth-child(3) { background: var(--sky); }
 .stat .muted { color: var(--ink); opacity: .75; }
-.stat-label { font-family: var(--mono); font-weight: 700; font-size: 12px; letter-spacing: .5px; text-transform: uppercase; }
+.stat-label { font-family: var(--body); font-weight: 800; font-size: 13px; letter-spacing: 0; text-transform: uppercase; }
 .stat-value { font-family: var(--display); font-size: 30px; margin: 6px 0; }
 .stat-value.good { color: var(--ink); }
 .notice { background: var(--yellow); border: 2.5px solid var(--ink); border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 600; box-shadow: var(--shadow-sm); }
@@ -149,7 +149,7 @@ a { color: var(--blue); font-weight: 700; }
 }
 .hero-top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center; position: relative; z-index: 1; }
 .pill {
-  display: inline-block; font-family: var(--mono); font-weight: 700; font-size: 13px; background: var(--paper); color: var(--ink);
+  display: inline-block; font-family: var(--body); font-weight: 800; font-size: 13px; background: var(--paper); color: var(--ink);
   border: 2.5px solid var(--ink); border-radius: 99px; padding: 5px 14px; box-shadow: var(--shadow-sm);
 }
 .pill.yellow { background: var(--yellow); }
@@ -284,7 +284,7 @@ input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--blue); c
 
 /* ───── 표 ───── */
 .table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
-.table th { text-align: left; font-family: var(--mono); font-size: 12px; text-transform: uppercase; font-weight: 700; padding: 10px 8px; border-bottom: 3px solid var(--ink); }
+.table th { text-align: left; font-family: var(--body); font-size: 13px; text-transform: uppercase; font-weight: 700; padding: 10px 8px; border-bottom: 3px solid var(--ink); }
 .table td { padding: 11px 8px; border-bottom: 1.5px dashed rgba(23,23,31,.3); vertical-align: middle; }
 .table tr.clickable { cursor: pointer; }
 .table tr.clickable:hover td { background: #fff6cf; }
@@ -432,3 +432,22 @@ input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--blue); c
 
 body { line-height: 1.5; }
 .r-body .small { margin-top: 2px; }
+
+/* ───── 메뉴 접기·펼치기 ───── */
+.sidebar { transition: margin-left .25s ease; }
+.layout.collapsed .sidebar { margin-left: -240px; visibility: hidden; transition: margin-left .25s ease, visibility 0s .25s; }
+.brand-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.menu-toggle {
+  display: grid; place-items: center; width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%; cursor: pointer;
+  border: 1.5px solid var(--ink); background: #fff; color: var(--ink); padding: 0; transition: background .12s, transform .08s;
+}
+.menu-toggle:hover { background: #fff8e1; }
+.menu-toggle:active { transform: scale(.94); }
+.menu-toggle svg { display: block; }
+.open-menu { position: fixed; left: 14px; top: 58px; z-index: 20; width: 42px; height: 42px; background: var(--btn-yellow); box-shadow: 2px 2px 0 var(--ink); }
+@media (max-width: 760px) {
+  .layout.collapsed .sidebar { margin-left: 0; margin-top: -200px; }
+  .brand-row .menu-toggle { display: none; }
+}
+.brand small { white-space: nowrap; letter-spacing: .3px; font-size: 10px; }
+.brand-row .brand { padding-right: 0; }

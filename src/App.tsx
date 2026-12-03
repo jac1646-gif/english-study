@@ -45,6 +45,22 @@ export function go(route: Route, query?: Record<string, string>) {
 export default function App() {
   const [ready, setReady] = useState(false)
   const [loc, setLoc] = useState(readHash)
+  // 메뉴 접힘 상태는 이 브라우저에만 기억 (저장이 안 되는 환경이면 무시)
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('menuCollapsed') === '1'
+    } catch {
+      return false
+    }
+  })
+  function toggleMenu(v: boolean) {
+    setCollapsed(v)
+    try {
+      localStorage.setItem('menuCollapsed', v ? '1' : '0')
+    } catch {
+      /* ignore */
+    }
+  }
 
   useEffect(() => {
     seedIfNeeded().then(() => setReady(true))
@@ -90,11 +106,18 @@ export default function App() {
   }
 
   return (
-    <div className="layout">
+    <div className={`layout ${collapsed ? 'collapsed' : ''}`}>
       <nav className="sidebar">
-        <div className="brand">
-          나의 영어 공부
-          <small>TOEFL ★ STUDY ABROAD</small>
+        <div className="brand-row">
+          <div className="brand">
+            나의 영어 공부
+            <small>TOEFL ★ STUDY ABROAD</small>
+          </div>
+          <button className="menu-toggle" onClick={() => toggleMenu(true)} title="메뉴 숨기기" aria-label="메뉴 숨기기">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
         </div>
         {NAV.map((n) => (
           <a
@@ -110,6 +133,13 @@ export default function App() {
           곧 추가: 리스닝 · 스피킹 · 라이팅 (새 토플 유형)
         </div>
       </nav>
+      {collapsed && (
+        <button className="menu-toggle open-menu" onClick={() => toggleMenu(false)} title="메뉴 보이기" aria-label="메뉴 보이기">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M4 5.5h12M4 10h12M4 14.5h12" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+          </svg>
+        </button>
+      )}
       <div className="main-wrap">
         <Ticker />
         <main className="content">{page}</main>
