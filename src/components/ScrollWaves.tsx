@@ -1,59 +1,67 @@
 import { useEffect, useRef } from 'react'
 
-/** 한 주기 W px짜리 물결을 길게 이어 그린 경로 */
-function wavePath(width: number, period: number, amp: number, base: number, height: number) {
-  let d = `M0 ${base}`
-  for (let x = 0; x < width; x += period) {
-    d += ` q${period / 4} ${-amp} ${period / 2} 0 t${period / 2} 0`
-  }
-  return d + ` V${height} H0 Z`
-}
+/** 보이는 폭 1000 기준. 길이가 서로 다른 물결 3개를 겹쳐서 높낮이가 불규칙하게 */
+const W = 1000
+const H = 240 // 화면 아래로 60px 더 깔려 있다
+const BASE = 78
+const WAVES = [
+  { len: 330, amp: 30, speed: 1.0 },
+  { len: 190, amp: 11, speed: -1.7 },
+  { len: 560, amp: 16, speed: 0.6 },
+]
+const COLOR = '#3d3fd6'
 
-/** 화면에 물결 4~5개가 보이도록: 보이는 폭 1000 안에 주기 220 */
-const LAYERS = [{ color: '#3d3fd6', opacity: 1, period: 220, amp: 30, base: 48, k: 1 }]
-const H = 140
-const PAD = 300 // 좌우로 출렁일 때 끝이 안 보이도록 여유
-const W = 1000 + PAD * 2
+function shape(phase: number[], boost: number): string {
+  let d = ''
+  for (let x = -10; x <= W + 10; x += 10) {
+    let y = BASE
+    WAVES.forEach((w, i) => {
+      y += w.amp * (1 + boost * (i === 1 ? 0.6 : 0.25)) * Math.sin((2 * Math.PI * x) / w.len + phase[i])
+    })
+    d += `${x === -10 ? 'M' : 'L'}${x} ${y.toFixed(1)}`
+  }
+  return d + ` L${W + 10} ${H} L-10 ${H} Z`
+}
 
 /**
  * 화면 하단에 고정된 파란 물결.
- * 가만히 있을 땐 멈춰 있고, 스크롤할 때만 그 속도만큼 좌우로 출렁이다가 천천히 가라앉는다.
+ * 가만히 있으면 멈춰 있고, 스크롤하면 잔잔하게 불규칙적으로 일렁이다가 천천히 가라앉는다.
  */
 export function ScrollWaves() {
-  const refs = useRef<(SVGGElement | null)[]>([])
+  const pathRef = useRef<SVGPathElement>(null)
+  const init = [0.3, 1.9, 4.1]
 
   useEffect(() => {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    const phase = [...init]
+    let energy = 0 // 스크롤로 쌓이는 출렁임
+    let dir = 1
     let lastY = window.scrollY
-    let x = 0 // 출렁인 정도
-    let v = 0 // 속도
     let raf = 0
+    let t = 0
 
     const frame = () => {
-      // 스프링: 제자리로 돌아오려는 힘 + 마찰
-      v += -x * 0.035
-      v *= 0.93
-      x += v
-      x = Math.max(-160, Math.min(160, x))
-      refs.current.forEach((g, i) => {
-        if (!g) return
-        const L = LAYERS[i]
-        const dy = -Math.min(8, Math.abs(v) * 0.5) * (i % 2 ? -1 : 1)
-        g.setAttribute('transform', `translate(${(x * L.k).toFixed(2)} ${dy.toFixed(2)})`)
+      t += 1
+      // 느리고 불규칙하게: 물결마다 속도가 다르고, 속도도 시간에 따라 살짝 흔들린다
+      WAVES.forEach((w, i) => {
+        const wobble = 0.6 + 0.4 * Math.sin(t * 0.013 * (i + 1) + i * 2)
+        phase[i] += energy * 0.012 * w.speed * wobble * dir
       })
-      if (Math.abs(x) > 0.05 || Math.abs(v) > 0.05) raf = requestAnimationFrame(frame)
+      pathRef.current?.setAttribute('d', shape(phase, energy * 0.5))
+      energy *= 0.985 // 천천히 가라앉음
+      if (energy > 0.004) raf = requestAnimationFrame(frame)
       else {
-        x = 0
-        v = 0
+        energy = 0
         raf = 0
-        refs.current.forEach((g) => g?.setAttribute('transform', 'translate(0 0)'))
+        pathRef.current?.setAttribute('d', shape(phase, 0))
       }
     }
     const onScroll = () => {
       const y = window.scrollY
       const d = y - lastY
       lastY = y
-      v += Math.max(-12, Math.min(12, d * 0.25))
+      if (d) dir = d > 0 ? 1 : -1
+      energy = Math.min(1.6, energy + Math.abs(d) * 0.003)
       if (!raf) raf = requestAnimationFrame(frame)
     }
     window.addEventListener('scroll', onScroll, { passive: true })
@@ -61,16 +69,13 @@ export function ScrollWaves() {
       window.removeEventListener('scroll', onScroll)
       if (raf) cancelAnimationFrame(raf)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   return (
     <div className="scroll-waves" aria-hidden="true">
-      <svg viewBox={`${PAD} 0 1000 ${H + 60}`} preserveAspectRatio="none" width="100%" height="100%">
-        {LAYERS.map((L, i) => (
-          <g key={i} ref={(el) => void (refs.current[i] = el)}>
-            <path d={wavePath(W, L.period, L.amp, L.base, H + 120)} fill={L.color} opacity={L.opacity} />
-          </g>
-        ))}
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" width="100%" height="100%">
+        <path ref={pathRef} d={shape(init, 0)} fill={COLOR} />
       </svg>
     </div>
   )
