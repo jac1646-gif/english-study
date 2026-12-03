@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { MockPage } from './pages/MockPage'
 import { startDriveSync } from './lib/gdrive'
-import { seedIfNeeded, seedIntermediateIfNeeded, seedListeningIfNeeded, seedWritingIfNeeded } from './db/seed'
+import { seedIfNeeded, seedIntermediateContentIfNeeded, seedIntermediateIfNeeded, seedListeningIfNeeded, seedWritingIfNeeded } from './db/seed'
 import { NavIcon, type NavIconName } from './components/NavIcon'
 import { VolumeControl } from './components/VolumeControl'
 import { HomePage } from './pages/HomePage'
@@ -81,6 +81,7 @@ export default function App() {
       .then(seedListeningIfNeeded)
       .then(seedWritingIfNeeded)
       .then(seedIntermediateIfNeeded)
+      .then(seedIntermediateContentIfNeeded)
       .then(() => {
         setReady(true)
         startDriveSync()

@@ -7,7 +7,7 @@ import { DictationCard, ResponseCard } from '../components/ListeningCards'
 import { addDays, today } from '../lib/date'
 import { pickListenItems, markListened, dictationRateFrom } from '../lib/listening'
 import { logSession } from '../lib/log'
-import { useSettings } from '../lib/settings'
+import { atLevel, useSettings } from '../lib/settings'
 import { hasUkVoice, type Accent } from '../lib/speech'
 import { recordMistake } from '../lib/srs'
 import { useStudyTimer } from '../lib/useStudyTimer'
@@ -67,7 +67,7 @@ function StartScreen({
   const [msg, setMsg] = useState<string | null>(null)
   if (!items || !recent || !settings) return null
 
-  const mine = items.filter((i) => i.type === tab)
+  const mine = items.filter((i) => i.type === tab && atLevel(i, settings.stage))
   const fresh = mine.filter((i) => i.seen === 0).length
   const seen = mine.reduce((a, i) => a + i.seen, 0)
   const right = mine.reduce((a, i) => a + i.correct, 0)

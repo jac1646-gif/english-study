@@ -1,5 +1,6 @@
 import { parseCoreWords } from '../data/coreWords'
 import { INTERMEDIATE_WORDS } from '../data/intermediateWords'
+import { DICTATION_2, RESPONSES_2, SENTENCES_2 } from '../data/intermediateContent'
 import { DICTATION, RESPONSES } from '../data/listening'
 import { SENTENCES } from '../data/writing'
 import { db } from './db'
@@ -128,7 +129,8 @@ export async function seedWritingIfNeeded(): Promise<void> {
   })
 }
 
-const INTERMEDIATE_SEED_VERSION = 1
+/** 1: 중급 단어 106개, 2: 108개 더 */
+const INTERMEDIATE_SEED_VERSION = 2
 
 /** 중급 단계 단어를 한 번만 넣는다 (중급이 되기 전엔 새 단어 학습에 안 나온다) */
 export async function seedIntermediateIfNeeded(): Promise<void> {
@@ -161,5 +163,46 @@ export async function seedIntermediateIfNeeded(): Promise<void> {
       })
     await db.words.bulkAdd(rows)
     await db.settings.put({ key: 'intermediateSeed', value: INTERMEDIATE_SEED_VERSION })
+  })
+}
+
+const INTERMEDIATE_CONTENT_VERSION = 1
+
+/** 중급 리스닝·문장 만들기 문제를 한 번만 넣는다 (중급 단계에서만 나온다) */
+export async function seedIntermediateContentIfNeeded(): Promise<void> {
+  const v = ((await db.settings.get('intermediateContentSeed'))?.value as number | undefined) ?? 0
+  if (v >= INTERMEDIATE_CONTENT_VERSION) return
+  const now = Date.now()
+  await db.transaction('rw', db.listening, db.sentences, db.settings, async () => {
+    await db.listening.bulkAdd([
+      ...DICTATION_2.map((d, i) => ({
+        type: 'dictation' as const,
+        text: d.text,
+        ko: d.ko,
+        topic: d.topic,
+        level: 2 as const,
+        source: 'core' as const,
+        seen: 0,
+        correct: 0,
+        createdAt: now + i,
+      })),
+      ...RESPONSES_2.map((r, i) => ({
+        type: 'response' as const,
+        text: r.prompt,
+        ko: r.ko,
+        answer: r.answer,
+        distractors: [...r.wrong],
+        why: r.why,
+        level: 2 as const,
+        source: 'core' as const,
+        seen: 0,
+        correct: 0,
+        createdAt: now + i,
+      })),
+    ])
+    await db.sentences.bulkAdd(
+      SENTENCES_2.map((x, i) => ({ ...x, level: 2 as const, source: 'core' as const, seen: 0, correct: 0, createdAt: now + i })),
+    )
+    await db.settings.put({ key: 'intermediateContentSeed', value: INTERMEDIATE_CONTENT_VERSION })
   })
 }

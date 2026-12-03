@@ -4,10 +4,11 @@ import { db, type SentenceItem } from '../db/db'
 import { go } from '../App'
 import { correctWriting, generateSentences, type WritingFeedback } from '../ai/tasks'
 import { BuildSentenceCard } from '../components/BuildSentenceCard'
-import { DIARY_PROMPTS, EMAIL_PROMPTS } from '../data/writing'
+import { DIARY_PROMPTS as DIARY_1, EMAIL_PROMPTS as EMAIL_1 } from '../data/writing'
+import { DIARY_PROMPTS_2, EMAIL_PROMPTS_2 } from '../data/intermediateContent'
 import { addDays, formatKoDate, today } from '../lib/date'
 import { logSession } from '../lib/log'
-import { useSettings } from '../lib/settings'
+import { atLevel, useSettings } from '../lib/settings'
 import { recordMistake } from '../lib/srs'
 import { useStudyTimer } from '../lib/useStudyTimer'
 import { markSentence, pickSentences, sentenceRateFrom } from '../lib/writing'
@@ -56,12 +57,13 @@ export function WritingPage({ initialTab }: { initialTab?: string }) {
 
 function BuildStart({ onStart }: { onStart: () => void }) {
   const settings = useSettings()
-  const items = useLiveQuery(() => db.sentences.toArray())
+  const all = useLiveQuery(() => db.sentences.toArray())
   const t = today()
   const recent = useLiveQuery(() => db.sessions.where('date').aboveOrEqual(addDays(t, -13)).toArray(), [t])
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
-  if (!items || !recent || !settings) return null
+  if (!all || !recent || !settings) return null
+  const items = all.filter((x) => atLevel(x, settings.stage))
   const fresh = items.filter((i) => i.seen === 0).length
   const rate = sentenceRateFrom(recent)
   const todayDone = recent.filter((s) => s.date === t && s.activity === 'sentence').length
@@ -217,8 +219,11 @@ function countWords(s: string) {
 function Compose() {
   const settings = useSettings()
   const [kind, setKind] = useState<ComposeKind>('email')
-  const [ei, setEi] = useState(() => Math.floor(Math.random() * EMAIL_PROMPTS.length))
-  const [di, setDi] = useState(() => Math.floor(Math.random() * DIARY_PROMPTS.length))
+  const hi = (settings?.stage ?? 1) >= 2
+  const EMAIL_PROMPTS = hi ? EMAIL_PROMPTS_2 : EMAIL_1
+  const DIARY_PROMPTS = hi ? DIARY_PROMPTS_2 : DIARY_1
+  const [ei, setEi] = useState(() => Math.floor(Math.random() * 100))
+  const [di, setDi] = useState(() => Math.floor(Math.random() * 100))
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -229,8 +234,8 @@ function Compose() {
     db.sessions.where('activity').equals('writing').reverse().sortBy('startedAt'),
   )
 
-  const email = EMAIL_PROMPTS[ei]
-  const diary = DIARY_PROMPTS[di]
+  const email = EMAIL_PROMPTS[ei % EMAIL_PROMPTS.length]
+  const diary = DIARY_PROMPTS[di % DIARY_PROMPTS.length]
   const words = countWords(text)
   const minWords = kind === 'email' ? 40 : 25
 
@@ -297,7 +302,7 @@ function Compose() {
             <div className="row spread">
               <b>{email.title}</b>
               {!fb && (
-                <button className="btn ghost small-btn" onClick={() => setEi((ei + 1) % EMAIL_PROMPTS.length)}>
+                <button className="btn ghost small-btn" onClick={() => setEi(((ei % EMAIL_PROMPTS.length) + 1) % EMAIL_PROMPTS.length)}>
                   다른 상황 ↻
                 </button>
               )}
@@ -321,7 +326,7 @@ function Compose() {
             <div className="row spread">
               <b>{diary}</b>
               {!fb && (
-                <button className="btn ghost small-btn" onClick={() => setDi((di + 1) % DIARY_PROMPTS.length)}>
+                <button className="btn ghost small-btn" onClick={() => setDi(((di % DIARY_PROMPTS.length) + 1) % DIARY_PROMPTS.length)}>
                   다른 주제 ↻
                 </button>
               )}

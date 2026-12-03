@@ -5,10 +5,11 @@ import { go } from '../App'
 import { gradeInterview, type InterviewFeedback } from '../ai/tasks'
 import { RepeatCard } from '../components/RepeatCard'
 import { ANSWER_SEC, INTERVIEW_TOPICS, type InterviewTopic } from '../data/speaking'
+import { INTERVIEW_TOPICS_2 } from '../data/intermediateContent'
 import { addDays, formatKoDate, today } from '../lib/date'
 import { logSession } from '../lib/log'
 import { shuffle } from '../lib/questions'
-import { useSettings } from '../lib/settings'
+import { atLevel, getSettings, useSettings } from '../lib/settings'
 import { hasUkVoice, speak, type Accent } from '../lib/speech'
 import { MODEL_CATEGORY, recordMistake, saveModelAnswer } from '../lib/srs'
 import { listen, sttSupported } from '../lib/stt'
@@ -24,7 +25,8 @@ export function SpeakingPage({ initialTab }: { initialTab?: string }) {
   const [topic, setTopic] = useState<InterviewTopic | null>(null)
 
   async function startRepeat() {
-    const all = await db.listening.where('type').equals('dictation').toArray()
+    const stage = (await getSettings()).stage
+    const all = (await db.listening.where('type').equals('dictation').toArray()).filter((x) => atLevel(x, stage))
     const items = shuffle(all).slice(0, REPEAT_COUNT)
     const uk = hasUkVoice()
     setRepeatRun({ items, accents: items.map((): Accent => (uk && Math.random() < 0.3 ? 'UK' : 'US')) })
@@ -208,9 +210,11 @@ interface InterviewPayload {
 
 function InterviewStart({ onStart }: { onStart: (t: InterviewTopic) => void }) {
   const settings = useSettings()
-  const [pick, setPick] = useState(() => Math.floor(Math.random() * INTERVIEW_TOPICS.length))
+  const [pick, setPick] = useState(() => Math.floor(Math.random() * 4))
   const past = useLiveQuery(() => db.sessions.where('activity').equals('conversation').reverse().sortBy('startedAt'))
   if (!settings) return null
+  const TOPICS = settings.stage >= 2 ? INTERVIEW_TOPICS_2 : INTERVIEW_TOPICS
+  const cur = TOPICS[pick % TOPICS.length]
   return (
     <>
       <section className="card window orange">
@@ -221,15 +225,15 @@ function InterviewStart({ onStart }: { onStart: (t: InterviewTopic) => void }) {
         </p>
         <div className="muted small">주제 고르기</div>
         <div className="chips topic-chips">
-          {INTERVIEW_TOPICS.map((t, i) => (
-            <button key={t.title} className={`chip ${pick === i ? 'on' : ''}`} onClick={() => setPick(i)}>
+          {TOPICS.map((t, i) => (
+            <button key={t.title} className={`chip ${pick % TOPICS.length === i ? 'on' : ''}`} onClick={() => setPick(i)}>
               {t.ko} <span className="muted">{t.title}</span>
             </button>
           ))}
         </div>
         <div className="row">
-          <button className="btn big" onClick={() => onStart(INTERVIEW_TOPICS[pick])}>
-            &quot;{INTERVIEW_TOPICS[pick].ko}&quot; 인터뷰 시작 →
+          <button className="btn big" onClick={() => onStart(cur)}>
+            &quot;{cur.ko}&quot; 인터뷰 시작 →
           </button>
           {!settings.geminiKey && (
             <span className="muted small">

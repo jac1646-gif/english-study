@@ -1,8 +1,10 @@
+import { atLevel, getSettings } from './settings'
 import { db, type SentenceItem } from '../db/db'
 import { shuffle } from './questions'
 
 export async function pickSentences(n: number): Promise<SentenceItem[]> {
-  const all = await db.sentences.toArray()
+  const stage = (await getSettings()).stage
+  const all = (await db.sentences.toArray()).filter((x) => atLevel(x, stage))
   const groups = new Map<number, SentenceItem[]>()
   for (const it of all) {
     if (!groups.has(it.seen)) groups.set(it.seen, [])

@@ -1,9 +1,11 @@
+import { atLevel, getSettings } from './settings'
 import { db, type ListenItem } from '../db/db'
 import { shuffle } from './questions'
 
 /** 아직 안 들은 문제·덜 들은 문제부터 고른다 (같은 횟수 안에서는 섞기) */
 export async function pickListenItems(type: ListenItem['type'], n: number): Promise<ListenItem[]> {
-  const all = await db.listening.where('type').equals(type).toArray()
+  const stage = (await getSettings()).stage
+  const all = (await db.listening.where('type').equals(type).toArray()).filter((x) => type === 'model' || atLevel(x, stage))
   const groups = new Map<number, ListenItem[]>()
   for (const it of all) {
     const k = it.seen

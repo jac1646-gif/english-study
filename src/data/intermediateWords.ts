@@ -183,6 +183,116 @@ inevitably|부|필연적으로|unavoidably, necessarily, certainly
 virtually|부|사실상|almost, nearly, practically
 notably|부|특히|especially, particularly, remarkably
 merely|부|단지|only, just, simply
+#고급 학술 동사
+allocate|동|할당하다, 배분하다|assign, distribute, allot
+alleviate|동|완화하다|relieve, ease, reduce
+amend|동|수정하다|revise, change, modify
+articulate|동|분명히 표현하다|express, state, voice
+augment|동|늘리다, 증대하다|increase, expand, add to
+bolster|동|강화하다, 북돋우다|strengthen, support, boost
+circumvent|동|피해 가다, 우회하다|avoid, bypass, get around
+coincide|동|동시에 일어나다, 일치하다|occur together, match, correspond
+commence|동|시작하다|begin, start, launch
+conceive|동|생각해 내다, 상상하다|imagine, devise, think of
+convene|동|소집하다, 모이다|assemble, gather, meet
+culminate|동|정점에 이르다, 결국 ~이 되다|end, climax, conclude
+curtail|동|줄이다, 단축하다|reduce, cut, limit
+decipher|동|해독하다|decode, interpret, figure out
+delineate|동|묘사하다, 윤곽을 나타내다|outline, describe, define
+deviate|동|벗어나다|depart, diverge, stray
+diffuse|동|퍼뜨리다, 확산시키다|spread, scatter, distribute
+disrupt|동|방해하다, 지장을 주다|interrupt, disturb, upset
+elicit|동|끌어내다|draw out, evoke, obtain
+embody|동|구현하다, 상징하다|represent, express, personify
+encompass|동|포함하다, 아우르다|include, cover, contain
+endorse|동|지지하다, 승인하다|support, approve, back
+entail|동|수반하다|involve, require, mean
+exacerbate|동|악화시키다|worsen, aggravate, intensify
+excavate|동|발굴하다|dig up, unearth, uncover
+fabricate|동|만들어 내다, 조작하다|make, construct, invent
+foster|동|촉진하다, 기르다|encourage, promote, nurture
+hamper|동|방해하다|hinder, obstruct, impede
+illuminate|동|밝히다, 설명하다|light up, clarify, explain
+incorporate|동|포함하다, 통합하다|include, integrate, combine
+induce|동|유도하다, 일으키다|cause, bring about, produce
+intervene|동|개입하다|step in, interfere, mediate
+manipulate|동|조작하다, 다루다|handle, control, influence
+mitigate|동|완화하다|lessen, reduce, ease
+navigate|동|길을 찾다, 항해하다|steer, find one's way, guide
+necessitate|동|필요하게 만들다|require, demand, call for
+nurture|동|양육하다, 키우다|raise, foster, care for
+obscure|동|가리다, 모호하게 하다|hide, conceal, cloud
+perpetuate|동|영속시키다|continue, maintain, preserve
+precede|동|앞서다|come before, go before, lead
+presume|동|추정하다|assume, suppose, believe
+prohibit|동|금지하다|ban, forbid, outlaw
+propel|동|나아가게 하다|drive, push, move forward
+provoke|동|유발하다, 자극하다|cause, trigger, stir up
+relinquish|동|포기하다, 내주다|give up, surrender, abandon
+render|동|~하게 만들다|make, cause to become, leave
+retain|동|유지하다, 보유하다|keep, hold, preserve
+scrutinize|동|면밀히 조사하다|examine, inspect, study
+simulate|동|모의 실험하다, 흉내 내다|imitate, reproduce, model
+stimulate|동|자극하다|encourage, spur, activate
+supplement|동|보충하다|add to, complement, enhance
+suppress|동|억제하다|restrain, hold back, stop
+surpass|동|능가하다|exceed, outdo, go beyond
+synthesize|동|종합하다, 합성하다|combine, integrate, produce
+terminate|동|끝내다|end, stop, conclude
+transmit|동|전송하다, 전달하다|send, pass on, transfer
+undergo|동|겪다|experience, go through, endure
+uphold|동|유지하다, 지지하다|support, maintain, defend
+validate|동|입증하다|confirm, prove, verify
+yield|동|산출하다, 양보하다|produce, give, provide
+#고급 학술 형용사
+adjacent|형|인접한|neighboring, next to, nearby
+adverse|형|불리한, 해로운|harmful, negative, unfavorable
+affluent|형|부유한|wealthy, rich, prosperous
+analogous|형|유사한|similar, comparable, parallel
+authentic|형|진짜의|genuine, real, original
+benign|형|무해한, 온화한|harmless, mild, gentle
+coherent|형|일관성 있는|logical, consistent, clear
+compatible|형|양립할 수 있는|consistent, suitable, harmonious
+concise|형|간결한|brief, short, compact
+conspicuous|형|눈에 띄는|noticeable, obvious, visible
+credible|형|믿을 만한|believable, reliable, plausible
+dubious|형|의심스러운|doubtful, questionable, uncertain
+elaborate|형|정교한|detailed, complex, intricate
+eminent|형|저명한|famous, distinguished, prominent
+erratic|형|불규칙한, 변덕스러운|irregular, unpredictable, inconsistent
+finite|형|유한한|limited, restricted, fixed
+formidable|형|가공할, 만만치 않은|powerful, difficult, impressive
+homogeneous|형|동질적인|uniform, similar, consistent
+imminent|형|임박한|approaching, about to happen, near
+inadvertent|형|고의가 아닌|accidental, unintentional, careless
+incessant|형|끊임없는|constant, continuous, endless
+innate|형|타고난|natural, inborn, inherent
+integral|형|필수적인|essential, basic, fundamental
+intrinsic|형|본질적인|inherent, essential, basic
+lucrative|형|수익성이 좋은|profitable, rewarding, well-paid
+meticulous|형|꼼꼼한|careful, precise, thorough
+mundane|형|평범한, 일상적인|ordinary, everyday, dull
+notorious|형|악명 높은|infamous, well-known, disreputable
+novel|형|새로운, 참신한|new, original, innovative
+optimal|형|최적의|best, ideal, most favorable
+paramount|형|가장 중요한|supreme, chief, foremost
+pervasive|형|널리 퍼진|widespread, common, extensive
+pragmatic|형|실용적인|practical, realistic, sensible
+prominent|형|두드러진, 저명한|noticeable, important, famous
+prolific|형|다작의, 많이 생산하는|productive, fruitful, creative
+rudimentary|형|기초적인|basic, elementary, simple
+salient|형|두드러진, 핵심적인|noticeable, important, main
+sporadic|형|산발적인|occasional, irregular, scattered
+stagnant|형|정체된|still, inactive, sluggish
+subtle|형|미묘한|slight, delicate, fine
+superficial|형|피상적인|shallow, surface, slight
+tedious|형|지루한|boring, dull, tiresome
+transient|형|일시적인|temporary, brief, short-lived
+ubiquitous|형|어디에나 있는|everywhere, widespread, omnipresent
+versatile|형|다재다능한, 다용도의|flexible, adaptable, all-purpose
+vigorous|형|활발한, 격렬한|energetic, strong, active
+viable|형|실행 가능한|feasible, workable, practical
+volatile|형|변덕스러운, 불안정한|unstable, unpredictable, changeable
 `
 
 export const INTERMEDIATE_WORDS: CoreWord[] = (() => {

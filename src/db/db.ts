@@ -114,6 +114,8 @@ export interface ListenItem {
   distractors?: string[]
   why?: string
   source: 'core' | 'ai'
+  /** 난이도 단계 (없으면 기초=1, 중급=2) */
+  level?: 1 | 2
   /** 푼 횟수 / 맞힌 횟수 */
   seen: number
   correct: number
@@ -132,6 +134,8 @@ export interface SentenceItem {
   /** 헷갈리게 섞는 필요 없는 단어 */
   extra?: string
   source: 'core' | 'ai'
+  /** 난이도 단계 (없으면 기초=1, 중급=2) */
+  level?: 1 | 2
   seen: number
   correct: number
   lastSeenAt?: number
