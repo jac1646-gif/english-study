@@ -427,3 +427,5 @@ input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--blue); c
 
 .nav-badge { width: 48px; height: 48px; overflow: hidden; }
 .nav-badge svg { display: block; }
+.nav-badge { background: var(--yellow); }
+.sidebar a.active .nav-badge { background: #fff4dc; }
