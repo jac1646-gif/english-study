@@ -141,7 +141,16 @@ export const WRITING_CATEGORIES = [
   '기타',
 ] as const
 
+export interface CorrectionPart {
+  from: string
+  to: string
+  why: string
+  category: string
+}
+
 export interface Correction {
+  /** 문장 안의 틀린 부분들 (회화는 문장 단위로 기록) */
+  parts?: CorrectionPart[]
   original: string
   fixed: string
   why: string
@@ -275,12 +284,18 @@ ${list}
 - answers: 질문마다 하나씩 (순서 그대로). said는 학생 대답 그대로.
   - feedback: 잘한 점 + 고칠 점을 한국어 1~3문장.
   - better: 학생 수준보다 조금만 높은, 자연스러운 모범 대답 (2~4문장, 쉬운 단어).
-  - corrections: 문법·단어가 틀린 부분. original은 학생 대답 일부를 그대로, fixed는 고친 표현, why는 한국어 설명, category는 ${WRITING_CATEGORIES.join(', ')} 중 하나. 없으면 빈 배열.
+  - corrections: **문장 단위**로. 학생 대답을 자연스러운 문장으로 나눈 뒤, 문법이 틀렸거나 어색한 문장마다 하나씩.
+    - original: 학생이 말한 그 문장 전체 (단어는 그대로, 대문자·마침표만 붙여서).
+    - fixed: 최소한으로 고친 문장 전체.
+    - why: 이 문장에서 무엇이 왜 틀렸는지 한국어 1~2문장 요약.
+    - category: 가장 중요한 오류 유형 (${WRITING_CATEGORIES.join(', ')} 중 하나).
+    - parts: 문장 안의 틀린 부분 하나하나 {from: 틀린 부분, to: 고친 부분, why: 한국어 설명, category}. 틀린 곳이 여러 개면 모두.
+    - 맞는 문장은 넣지 마. 없으면 빈 배열.
 - score: 0~5 정수 (토플 스피킹 기준: 질문에 맞는 대답, 이유·예시, 문법, 어휘). 대답이 너무 짧으면 낮게.
 - summary: 한국어 총평 2~3문장, 잘한 점 먼저.
 - tips: 다음에 써 보면 좋은 대답 패턴 2~3개 (예: "I think ... because ...") 한국어 설명 포함.
 
-JSON 형식: {"score":3,"summary":"...","answers":[{"question":"...","said":"...","feedback":"...","better":"...","corrections":[{"original":"...","fixed":"...","why":"...","category":"..."}]}],"tips":["..."]}`,
+JSON 형식: {"score":3,"summary":"...","answers":[{"question":"...","said":"...","feedback":"...","better":"...","corrections":[{"original":"...","fixed":"...","why":"...","category":"...","parts":[{"from":"...","to":"...","why":"...","category":"..."}]}]}],"tips":["..."]}`,
     SYSTEM,
   )
   return {

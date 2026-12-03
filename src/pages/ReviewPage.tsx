@@ -177,7 +177,7 @@ function RewriteCard({ m, onDone }: { m: Mistake; onDone: (ok: boolean, u: strin
           <div>
             고친 문장: <b>{m.answer}</b>
           </div>
-          {m.note && <div className="muted">{m.note}</div>}
+          {m.note && <div className="muted note-text">{m.note}</div>}
           <div className="row">
             <button className="btn" onClick={() => onDone(true, input)}>
               {auto ? '정확히 맞았어요' : '맞았어요'}
@@ -264,7 +264,10 @@ function Notebook() {
                     {m.testType && <div className="small">{TEST_LABEL[m.testType]}</div>}
                   </td>
                   <td><b>{m.prompt}</b></td>
-                  <td>{m.answer}</td>
+                  <td>
+                    {m.answer}
+                    {m.note && m.kind !== 'word' && <div className="muted small note-text">{m.note}</div>}
+                  </td>
                   <td className="bad-text">{m.userAnswer || '-'}</td>
                   <td>{m.wrongCount}</td>
                   <td className="muted">

@@ -614,3 +614,12 @@ body { background-color: #fff; }
 .vol-panel input[type=range]::-moz-range-thumb { width: 10px; height: 10px; border-radius: 50%; background: var(--btn-yellow); border: 1.5px solid var(--ink); }
 .vol-num { font-size: 11px; font-weight: 800; min-width: 22px; text-align: right; font-family: var(--body); }
 @media (max-width: 760px) { .vol { left: auto; right: 10px; top: 10px; } }
+
+/* 세 줄·볼륨 버튼 살짝 투명하게 */
+.open-menu, .vol { opacity: .8; transition: opacity .15s, width .2s ease, left .25s ease, background .15s; }
+.open-menu:hover, .vol:hover, .vol:focus-within { opacity: 1; }
+/* 회화 오답: 문장 단위 상세 */
+.note-text { white-space: pre-line; line-height: 1.55; margin-top: 4px; }
+.sent-fix { padding: 8px 0; }
+.fix-parts { margin: 6px 0 0; padding-left: 18px; font-size: 14px; }
+.fix-parts li { margin: 3px 0; }

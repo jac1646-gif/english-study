@@ -428,7 +428,14 @@ function Interview({ topic, onExit }: { topic: InterviewTopic; onExit: () => voi
             kind: 'conversation',
             prompt: c.original,
             answer: c.fixed,
-            note: c.why,
+            userAnswer: c.original,
+            note: [
+              `질문: ${a.question}`,
+              c.why,
+              ...(c.parts ?? []).map((p) => `• ${p.from} → ${p.to} (${p.category}): ${p.why}`),
+            ]
+              .filter(Boolean)
+              .join('\n'),
             category: c.category || '기타',
           })
       await logSession({
@@ -583,10 +590,24 @@ function InterviewFeedbackBody({ fb }: { fb: InterviewFeedback }) {
           {a.corrections.length > 0 && (
             <ul className="corrections plain">
               {a.corrections.map((c, j) => (
-                <li key={j}>
-                  <span className="chip">{c.category}</span> <span className="bad-text strike">{c.original}</span>{' '}
-                  <span className="good-text">→ {c.fixed}</span>
+                <li key={j} className="sent-fix">
+                  <div>
+                    <span className="chip">{c.category}</span> <span className="bad-text strike">{c.original}</span>
+                  </div>
+                  <div className="good-text">→ {c.fixed}</div>
                   <div className="muted small">{c.why}</div>
+                  {c.parts && c.parts.length > 0 && (
+                    <ul className="fix-parts">
+                      {c.parts.map((p, k) => (
+                        <li key={k}>
+                          <span className="bad-text">{p.from}</span> → <span className="good-text">{p.to}</span>{' '}
+                          <span className="muted small">
+                            ({p.category}) {p.why}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </li>
               ))}
             </ul>
