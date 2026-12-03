@@ -193,12 +193,14 @@ export function NavIcon({ name }: { name: NavIconName }) {
       <svg width="34" height="34" viewBox="2 2 28 28" aria-hidden="true">
         <defs>
           {/* 선을 살짝 흔들어서 손으로 그린 느낌 */}
-          <filter id={id} x="-10%" y="-10%" width="120%" height="120%">
-            <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="1" seed={name.length * 7} />
-            <feDisplacementMap in="SourceGraphic" scale="1.1" />
+          <filter id={id} x="-15%" y="-15%" width="130%" height="130%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="2" seed={name.length * 7} />
+            <feDisplacementMap in="SourceGraphic" scale="2.4" />
           </filter>
         </defs>
-        <g opacity="0.95">{g.blob}</g>
+        <g opacity="0.95" transform="translate(0.9 0.7) rotate(-3 16 16)" filter={`url(#${id})`}>
+          {g.blob}
+        </g>
         <g
           filter={`url(#${id})`}
           fill="none"
