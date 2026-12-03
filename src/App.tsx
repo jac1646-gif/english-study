@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { startDriveSync } from './lib/gdrive'
 import { seedIfNeeded, seedListeningIfNeeded, seedWritingIfNeeded } from './db/seed'
 import { NavIcon, type NavIconName } from './components/NavIcon'
 import { VolumeControl } from './components/VolumeControl'
@@ -76,7 +77,10 @@ export default function App() {
     seedIfNeeded()
       .then(seedListeningIfNeeded)
       .then(seedWritingIfNeeded)
-      .then(() => setReady(true))
+      .then(() => {
+        setReady(true)
+        startDriveSync()
+      })
     const h = () => setLoc(readHash())
     window.addEventListener('hashchange', h)
     return () => window.removeEventListener('hashchange', h)

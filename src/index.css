@@ -653,3 +653,12 @@ tr.selected td { background: #fff6cf; }
 .saved-note { font-size: 12px; }
 .save-model { margin-top: 8px; gap: 8px; }
 .save-model .btn:disabled { opacity: .7; }
+
+/* 구글 드라이브 자동 백업 */
+.drive-status { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; }
+.drive-dot { width: 12px; height: 12px; border-radius: 50%; background: #93dfa5; border: 1.5px solid #22202b; flex: none; }
+.drive-dot.saving, .drive-dot.loading { background: #ffd23f; animation: drive-pulse 1s infinite alternate; }
+.drive-dot.needs-login { background: #ffad7a; }
+.drive-dot.error { background: #ff6b6b; }
+@keyframes drive-pulse { to { opacity: .35; } }
+.drive-card .row { flex-wrap: wrap; }

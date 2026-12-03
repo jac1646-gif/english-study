@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { db } from '../db/db'
+import { DriveBackupCard } from '../components/DriveBackupCard'
+import { makeBackup, restoreBackup } from '../lib/backup'
 import { DEFAULT_GEMINI_MODEL } from '../ai/gemini'
 import { getProvider, setSetting, useSettings } from '../lib/settings'
 import { STAGE_NAME } from '../lib/stage'
@@ -39,17 +40,7 @@ export function SettingsPage() {
   }
 
   async function exportData() {
-    const data = {
-      app: 'english-study',
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      words: await db.words.toArray(),
-      mistakes: await db.mistakes.toArray(),
-      sessions: await db.sessions.toArray(),
-      days: await db.days.toArray(),
-      // API 키는 백업 파일에 넣지 않는다
-      settings: (await db.settings.toArray()).filter((r) => r.key !== 'geminiKey'),
-    }
+    const data = await makeBackup()
     const blob = new Blob([JSON.stringify(data)], { type: 'application/json' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
@@ -64,16 +55,7 @@ export function SettingsPage() {
       const data = JSON.parse(await file.text())
       if (data.app !== 'english-study') throw new Error('이 사이트의 백업 파일이 아니에요.')
       if (!confirm('지금 기록을 백업 파일 내용으로 바꿀까요? 지금 기록은 사라져요.')) return
-      const keep = await db.settings.get('geminiKey')
-      await db.transaction('rw', [db.words, db.mistakes, db.sessions, db.days, db.settings], async () => {
-        await Promise.all([db.words.clear(), db.mistakes.clear(), db.sessions.clear(), db.days.clear(), db.settings.clear()])
-        await db.words.bulkAdd(data.words)
-        await db.mistakes.bulkAdd(data.mistakes)
-        await db.sessions.bulkAdd(data.sessions)
-        await db.days.bulkAdd(data.days)
-        await db.settings.bulkPut(data.settings)
-        if (keep) await db.settings.put(keep)
-      })
+      await restoreBackup(data)
       setBackupMsg('복원했어요.')
     } catch (e) {
       setBackupMsg(`복원 실패: ${(e as Error).message}`)
@@ -140,10 +122,12 @@ export function SettingsPage() {
         </div>
       </section>
 
+      <DriveBackupCard />
+
       <section className="card form window">
-        <h2>기록 백업</h2>
+        <h2>백업 파일</h2>
         <p className="muted small">
-          공부 기록은 이 브라우저 안에 저장돼요. 브라우저 데이터를 지우면 사라지니 가끔 백업해 두세요.
+          구글 드라이브를 안 쓸 때는 가끔 파일로 내려받아 두세요. 브라우저의 ‘쿠키 및 사이트 데이터’를 지우면 이 브라우저의 기록은 사라져요.
         </p>
         <div className="row">
           <button className="btn" onClick={exportData}>
