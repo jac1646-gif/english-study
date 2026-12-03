@@ -60,7 +60,8 @@ export async function applyWordResult(
       prompt: w.word,
       answer: w.meaning,
       userAnswer,
-      category: type === 'en2ko' ? '뜻' : type === 'blank' ? '문맥' : '철자',
+      category:
+        type === 'en2ko' ? '뜻' : type === 'synonym' ? '동의어' : type === 'blank' ? '문맥' : '철자',
     })
   }
 }

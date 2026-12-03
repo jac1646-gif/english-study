@@ -14,7 +14,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   geminiKey: '',
   geminiModel: DEFAULT_GEMINI_MODEL,
   stage: 1,
-  dailyNewWords: 10,
+  dailyNewWords: 20,
 }
 
 export async function getSettings(): Promise<AppSettings> {

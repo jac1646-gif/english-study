@@ -21,6 +21,8 @@ export interface Word {
   topic?: string
   stage: Stage
   source: 'core' | 'custom' | 'ai'
+  /** 동의어 (쉼표로 구분). 토플은 바꿔 말하기(패러프레이즈)가 핵심 */
+  synonyms?: string
   example?: string
   exampleKo?: string
   status: WordStatus
@@ -34,7 +36,7 @@ export interface Word {
 export type MistakeKind = 'word' | 'dictation' | 'conversation' | 'writing'
 
 /** 단어 오답의 테스트 유형 */
-export type TestType = 'en2ko' | 'ko2en' | 'listen' | 'blank'
+export type TestType = 'en2ko' | 'ko2en' | 'listen' | 'blank' | 'synonym'
 
 export interface Mistake {
   id?: number

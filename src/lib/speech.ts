@@ -1,31 +1,35 @@
 /** 브라우저 내장 음성으로 영어 읽기 */
-let voice: SpeechSynthesisVoice | null = null
+export type Accent = 'US' | 'UK'
 
-function pickVoice(): SpeechSynthesisVoice | null {
+/** 새 토플은 미국·영국 등 여러 발음으로 나오므로 두 발음을 모두 들을 수 있게 한다 */
+function pickVoice(accent: Accent): SpeechSynthesisVoice | null {
   if (!('speechSynthesis' in window)) return null
-  const voices = speechSynthesis.getVoices()
-  const en = voices.filter((v) => v.lang.startsWith('en'))
+  const lang = accent === 'UK' ? 'en-GB' : 'en-US'
+  const en = speechSynthesis.getVoices().filter((v) => v.lang.replace('_', '-').startsWith('en'))
+  const same = en.filter((v) => v.lang.replace('_', '-') === lang)
   return (
-    en.find((v) => v.lang === 'en-US' && /Google|Natural|Samantha|Aria|Jenny/i.test(v.name)) ??
-    en.find((v) => v.lang === 'en-US') ??
-    en[0] ??
+    same.find((v) => /Google|Natural|Samantha|Aria|Jenny|Daniel|Sonia|Libby/i.test(v.name)) ??
+    same[0] ??
+    (accent === 'US' ? en[0] : null) ??
     null
   )
 }
 
-if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-  speechSynthesis.onvoiceschanged = () => {
-    voice = pickVoice()
-  }
+export function hasUkVoice(): boolean {
+  return pickVoice('UK') != null
 }
 
-export function speak(text: string, rate = 0.9): void {
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  speechSynthesis.getVoices()
+}
+
+export function speak(text: string, rate = 0.9, accent: Accent = 'US'): void {
   if (!('speechSynthesis' in window)) return
   speechSynthesis.cancel()
   const u = new SpeechSynthesisUtterance(text)
-  voice = voice ?? pickVoice()
-  if (voice) u.voice = voice
-  u.lang = 'en-US'
+  const v = pickVoice(accent)
+  if (v) u.voice = v
+  u.lang = accent === 'UK' ? 'en-GB' : 'en-US'
   u.rate = rate
   speechSynthesis.speak(u)
 }
@@ -33,6 +37,11 @@ export function speak(text: string, rate = 0.9): void {
 /** 영어 답 비교: 대소문자, 앞뒤 공백, 끝 구두점 무시 */
 export function sameAnswer(a: string, b: string): boolean {
   const n = (s: string) =>
-    s.trim().toLowerCase().replace(/[.!?,]+$/g, '').replace(/\s+/g, ' ')
+    s
+      .trim()
+      .toLowerCase()
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[.!?,]+$/g, '')
+      .replace(/\s+/g, ' ')
   return n(a) === n(b)
 }

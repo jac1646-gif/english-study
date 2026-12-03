@@ -97,7 +97,7 @@ export default function App() {
           </a>
         ))}
         <div className="nav-soon muted small">
-          곧 추가: 받아쓰기 · AI 음성 회화 · 작문 첨삭
+          곧 추가: 리스닝 · 스피킹 · 라이팅 (새 토플 유형)
         </div>
       </nav>
       <main className="content">{page}</main>

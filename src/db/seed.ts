@@ -1,28 +1,75 @@
 import { parseCoreWords } from '../data/coreWords'
 import { db } from './db'
 
-const SEED_VERSION = 1
+/**
+ * 1: 초보용 생활 단어 340개
+ * 2: 토플 기초반 수준 (학술 어휘 + 동의어, 캠퍼스·생활 표현)으로 교체
+ */
+const SEED_VERSION = 2
 
-/** 기본 단어를 한 번만 넣는다. 이후 버전이 올라가면 빠진 단어만 추가. */
 export async function seedIfNeeded(): Promise<void> {
-  const v = (await db.settings.get('seedVersion'))?.value as number | undefined
-  if (v && v >= SEED_VERSION) return
-  const existing = new Set((await db.words.toArray()).map((w) => w.word.toLowerCase()))
+  const v = ((await db.settings.get('seedVersion'))?.value as number | undefined) ?? 0
+  if (v >= SEED_VERSION) return
+
+  const core = parseCoreWords()
+  const coreMap = new Map(core.map((w) => [w.word.toLowerCase(), w]))
   const now = Date.now()
-  const rows = parseCoreWords()
-    .filter((w) => !existing.has(w.word.toLowerCase()))
-    .map((w, i) => ({
-      word: w.word,
-      meaning: w.meaning,
-      pos: w.pos,
-      topic: w.topic,
-      stage: 1 as const,
-      source: 'core' as const,
-      status: 'new' as const,
-      correct: 0,
-      wrong: 0,
-      createdAt: now + i, // 순서 유지
-    }))
-  await db.words.bulkAdd(rows)
-  await db.settings.put({ key: 'seedVersion', value: SEED_VERSION })
+
+  await db.transaction('rw', [db.words, db.mistakes, db.settings], async () => {
+    const existing = await db.words.toArray()
+    const existingSet = new Set(existing.map((w) => w.word.toLowerCase()))
+
+    // 하루 새 단어가 한 주제에 몰리지 않도록 주제를 번갈아 섞는다
+    const topics = [...new Set(core.map((w) => w.topic))]
+    const idxInTopic = new Map<string, number>()
+    const rank = new Map<string, number>()
+    for (const w of core) {
+      const k = idxInTopic.get(w.topic) ?? 0
+      idxInTopic.set(w.topic, k + 1)
+      rank.set(w.word, k * 100 + topics.indexOf(w.topic))
+    }
+    for (const w of existing) {
+      if (w.id == null) continue
+      const fresh = coreMap.get(w.word.toLowerCase())
+      if (fresh) {
+        // 새 목록에도 있는 단어: 뜻·동의어·주제만 새 것으로, 학습 기록은 유지
+        await db.words.update(w.id, {
+          meaning: fresh.meaning,
+          pos: fresh.pos,
+          topic: fresh.topic,
+          synonyms: fresh.synonyms,
+          source: 'core',
+          // 아직 안 배운 단어는 새 순서를 따른다
+          ...(w.status === 'new' ? { createdAt: now + (rank.get(fresh.word) ?? 0) } : {}),
+        })
+      } else if (w.source === 'core' && v < 2) {
+        if (w.status === 'new') {
+          // 이전 초보 단어 중 아직 배우지 않은 것은 정리
+          await db.words.delete(w.id)
+          await db.mistakes.where('[kind+refId]').equals(['word', w.id]).delete()
+        } else {
+          // 이미 공부한 단어는 기록과 함께 남겨 둔다 (새 단어 학습에는 안 나옴)
+          await db.words.update(w.id, { topic: '이전 기초 단어' })
+        }
+      }
+    }
+
+    const rows = core
+      .filter((w) => !existingSet.has(w.word.toLowerCase()))
+      .map((w) => ({
+        word: w.word,
+        meaning: w.meaning,
+        pos: w.pos,
+        topic: w.topic,
+        synonyms: w.synonyms,
+        stage: 1 as const,
+        source: 'core' as const,
+        status: 'new' as const,
+        correct: 0,
+        wrong: 0,
+        createdAt: now + (rank.get(w.word) ?? 0),
+      }))
+    await db.words.bulkAdd(rows)
+    await db.settings.put({ key: 'seedVersion', value: SEED_VERSION })
+  })
 }

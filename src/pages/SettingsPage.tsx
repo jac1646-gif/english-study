@@ -128,13 +128,13 @@ export function SettingsPage() {
         </div>
         <label>하루 새 단어 수</label>
         <div className="seg">
-          {[5, 10, 15, 20].map((n) => (
+          {[10, 20, 30, 50].map((n) => (
             <button
               key={n}
               className={s.dailyNewWords === n ? 'on' : ''}
               onClick={() => setSetting('dailyNewWords', n)}
             >
-              {n}개{n === 10 ? ' (추천)' : ''}
+              {n}개{n === 20 ? ' (추천)' : ''}
             </button>
           ))}
         </div>

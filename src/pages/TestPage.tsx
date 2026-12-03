@@ -75,12 +75,14 @@ export function TestPage({ preset }: { preset?: string }) {
         }
       }
       const pool = await db.words.toArray()
-      const order: TestType[] = ['en2ko', 'ko2en', 'listen', 'blank']
+      const order: TestType[] = ['en2ko', 'synonym', 'ko2en', 'listen', 'blank']
       const built = words.map((w, i) => {
         let t: TestType = type === 'mix' ? order[i % order.length] : type
-        if (!canAsk(w, t)) t = type === 'blank' ? 'ko2en' : order[i % 3]
+        if (!canAsk(w, t)) t = type === 'mix' ? (['en2ko', 'ko2en', 'listen'] as TestType[])[i % 3] : 'ko2en'
         return makeQuestion(w, t, pool)
       })
+      if (type === 'synonym' && !words.some((w) => canAsk(w, 'synonym')))
+        setMsg('동의어가 있는 단어가 없어서 한국어 → 영어 문제로 바꿨어요.')
       if (type === 'blank' && !words.some((w) => canAsk(w, 'blank')))
         setMsg('예문이 있는 단어가 없어서 한국어 → 영어 문제로 바꿨어요. (설정에서 API 키를 넣으면 빈칸 문제가 생겨요)')
       setQs(shuffle(built))
@@ -192,7 +194,7 @@ export function TestPage({ preset }: { preset?: string }) {
         </div>
         <label>문제 유형</label>
         <div className="seg">
-          {(['mix', 'en2ko', 'ko2en', 'listen', 'blank'] as TypeKey[]).map((k) => (
+          {(['mix', 'en2ko', 'synonym', 'ko2en', 'listen', 'blank'] as TypeKey[]).map((k) => (
             <button key={k} className={type === k ? 'on' : ''} onClick={() => setType(k)}>
               {k === 'mix' ? '섞어서 (추천)' : TEST_LABEL[k]}
             </button>

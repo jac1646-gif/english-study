@@ -128,8 +128,8 @@ export function HomePage() {
           })}
         </ol>
         <p className="muted small">
-          복습을 먼저 하고 새 학습을 하는 순서예요. 받아쓰기·회화·작문은 다음 단계에서
-          만들어져요. 그때까지는 1, 2번을 충분히 해 주세요.
+          복습을 먼저 하고 새 학습을 하는 순서예요. 3~5번은 새 토플 유형(응답 고르기, 듣고 따라
+          말하기, 문장 만들기)에 맞춰 다음 단계에서 만들어져요. 그때까지는 1, 2번을 충분히 해 주세요.
         </p>
       </section>
 
@@ -144,7 +144,7 @@ export function HomePage() {
               const pct = g.current == null ? null : Math.round(g.current * 100)
               const ok =
                 g.current != null &&
-                (g.target <= 1 && g.label.includes('오류') ? false : g.current >= g.target)
+                g.current >= g.target
               return (
                 <li key={g.label}>
                   <div className="g-row">
@@ -154,7 +154,7 @@ export function HomePage() {
                     </span>
                     <span className="muted">
                       {pct != null ? `${pct}%` : '-'}
-                      {g.label.includes('오류') ? '' : ` / 목표 ${Math.round(g.target * 100)}%`}
+                      {` / 목표 ${Math.round(g.target * 100)}%`}
                     </span>
                   </div>
                   {pct != null && (

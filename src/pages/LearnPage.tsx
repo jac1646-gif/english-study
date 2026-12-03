@@ -109,11 +109,20 @@ export function LearnPage() {
           </div>
           <div className="q-prompt">
             <span className="big-word">{w.word}</span>
-            <button className="icon-btn" onClick={() => speak(w.word)} title="발음 듣기">
-              🔊
+            <button className="accent-btn" onClick={() => speak(w.word, 0.9, 'US')} title="미국 발음">
+              🔊 US
+            </button>
+            <button className="accent-btn" onClick={() => speak(w.word, 0.9, 'UK')} title="영국 발음">
+              🔊 UK
             </button>
           </div>
           <div className="big-ko">{w.meaning}</div>
+          {w.synonyms && (
+            <div className="synonyms">
+              <span className="muted small">동의어 (토플 바꿔 말하기)</span>
+              <div>{w.synonyms}</div>
+            </div>
+          )}
           {w.example && (
             <div className="example">
               <div>
@@ -139,7 +148,10 @@ export function LearnPage() {
               </button>
             )}
           </div>
-          <p className="muted small">소리 내어 따라 읽어 보세요. 발음 버튼을 여러 번 눌러도 돼요.</p>
+          <p className="muted small">
+            미국·영국 발음을 둘 다 듣고 소리 내어 따라 읽어 보세요. 새 토플은 여러 나라 발음으로
+            나와요. 동의어도 같이 외우면 독해·청해의 바꿔 말하기 문제에 강해져요.
+          </p>
         </div>
       )}
     </div>

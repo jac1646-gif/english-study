@@ -30,7 +30,7 @@ export function QuestionCard({ q, onDone, index, total }: Props) {
   function check(user: string) {
     if (result) return
     const correct =
-      q.type === 'en2ko' ? user === q.answer : sameAnswer(user, q.answer)
+      q.choices ? user === q.answer : sameAnswer(user, q.answer)
     setResult({ correct, user })
   }
 
@@ -51,6 +51,17 @@ export function QuestionCard({ q, onDone, index, total }: Props) {
           <button className="icon-btn" onClick={() => speak(q.word.word)} title="발음 듣기">
             🔊
           </button>
+        </div>
+      )}
+      {q.type === 'synonym' && (
+        <div className="q-prompt column">
+          <span className="muted small">이 단어와 뜻이 가장 비슷한 단어는? (토플 바꿔 말하기 연습)</span>
+          <span className="big-word">
+            {q.word.word}{' '}
+            <button className="icon-btn" onClick={() => speak(q.word.word)} title="발음 듣기">
+              🔊
+            </button>
+          </span>
         </div>
       )}
       {q.type === 'ko2en' && (
@@ -77,7 +88,7 @@ export function QuestionCard({ q, onDone, index, total }: Props) {
         </div>
       )}
 
-      {q.type === 'en2ko' ? (
+      {q.choices ? (
         <div className="choices">
           {q.choices!.map((c, i) => {
             let cls = 'choice'
@@ -118,7 +129,7 @@ export function QuestionCard({ q, onDone, index, total }: Props) {
         </form>
       )}
 
-      {q.type === 'en2ko' && !result && (
+      {q.choices && !result && (
         <ChoiceKeys n={q.choices!.length} onPick={(i) => check(q.choices![i])} />
       )}
 
@@ -127,8 +138,8 @@ export function QuestionCard({ q, onDone, index, total }: Props) {
           <div className="fb-title">{result.correct ? '정답이에요! 👍' : '아쉬워요. 오답 노트에 넣어둘게요.'}</div>
           {!result.correct && (
             <div>
-              정답: <b>{q.type === 'en2ko' ? q.word.meaning : q.word.word}</b>
-              {q.type !== 'en2ko' && result.user && (
+              정답: <b>{q.choices ? q.answer : q.word.word}</b>
+              {!q.choices && result.user && (
                 <span className="muted"> · 내 답: {result.user}</span>
               )}
             </div>
@@ -139,6 +150,7 @@ export function QuestionCard({ q, onDone, index, total }: Props) {
               🔊
             </button>
           </div>
+          {q.word.synonyms && <div className="muted small">동의어: {q.word.synonyms}</div>}
           <button
             ref={nextRef}
             className="btn"

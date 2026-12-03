@@ -2,10 +2,10 @@ import { db, type Stage } from '../db/db'
 import { addDays, today } from './date'
 
 export const STAGE_NAME: Record<Stage, string> = {
-  1: '기초',
-  2: '생활·중급',
-  3: '토플 입문',
-  4: '토플 실전',
+  1: '토플 기초',
+  2: '토플 중급',
+  3: '토플 실전',
+  4: '고득점·유학 준비',
 }
 
 export interface RoutineStep {
@@ -27,10 +27,10 @@ export function routineFor(stage: Stage): RoutineStep[] {
   const m = base[stage]
   return [
     { key: 'review', title: '오늘의 복습', minutes: m[0], ready: true },
-    { key: 'words', title: '새 단어 + 단어 테스트', minutes: m[1], ready: true },
-    { key: 'dictation', title: '리스닝 받아쓰기', minutes: m[2], ready: false },
-    { key: 'conversation', title: 'AI 음성 회화', minutes: m[3], ready: false },
-    { key: 'writing', title: '일기 쓰기 + 첨삭', minutes: m[4], ready: false },
+    { key: 'words', title: '토플 어휘 + 동의어 테스트', minutes: m[1], ready: true },
+    { key: 'dictation', title: '리스닝: 받아쓰기 · 응답 고르기', minutes: m[2], ready: false },
+    { key: 'conversation', title: '스피킹: 듣고 따라 말하기 · AI 인터뷰', minutes: m[3], ready: false },
+    { key: 'writing', title: '라이팅: 문장 만들기 · 이메일 첨삭', minutes: m[4], ready: false },
   ]
 }
 
@@ -65,7 +65,7 @@ export async function graduationStatus(stage: Stage): Promise<GradCondition[]> {
   ).length
   return [
     {
-      label: '기본 단어 익히기',
+      label: '토플 기초 어휘 익히기',
       current: stageWords ? known / stageWords : 0,
       target: 0.8,
       note: `${known} / ${stageWords}개`,
@@ -76,7 +76,7 @@ export async function graduationStatus(stage: Stage): Promise<GradCondition[]> {
       target: 0.85,
       note: acc.rate == null ? `문제 ${acc.total}/30개 풀면 계산돼요` : undefined,
     },
-    { label: '받아쓰기 정확도', current: null, target: 0.8, note: '다음 단계 기능' },
-    { label: '일기 오류 문장당 1개 이하', current: null, target: 1, note: '다음 단계 기능' },
+    { label: '리스닝 받아쓰기 정확도', current: null, target: 0.8, note: '다음 단계 기능' },
+    { label: '문장 만들기 정답률', current: null, target: 0.8, note: '다음 단계 기능' },
   ]
 }
