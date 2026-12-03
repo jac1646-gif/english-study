@@ -424,3 +424,6 @@ input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--blue); c
 }
 .sidebar a:hover .nav-badge { transform: rotate(-8deg) scale(1.05); }
 .sidebar a { padding: 6px 16px 6px 6px; }
+
+.nav-badge { width: 48px; height: 48px; overflow: hidden; }
+.nav-badge svg { display: block; }
