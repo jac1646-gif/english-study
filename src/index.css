@@ -409,3 +409,12 @@ input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--blue); c
 /* 사이드바 메뉴: 선택된 메뉴를 노란 알약으로 */
 .sidebar a { border-radius: 999px; padding: 10px 16px; border-width: 1.5px; }
 .sidebar a.active { background: var(--btn-yellow); border-color: #1f1f29; box-shadow: none; }
+
+/* 메뉴 아이콘 */
+.nav-svg { flex-shrink: 0; display: block; }
+.sidebar a { gap: 12px; padding: 7px 16px 7px 8px; }
+.sidebar a:hover .nav-svg { transform: rotate(-8deg); }
+.nav-svg { transition: transform .15s; }
+
+/* 단어 추가: 입력칸과 버튼 사이 간격 */
+.add-word .row + .row, .add-word textarea + .row { margin-top: 16px; }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { seedIfNeeded } from './db/seed'
+import { NavIcon, type NavIconName } from './components/NavIcon'
 import { HomePage } from './pages/HomePage'
 import { LearnPage } from './pages/LearnPage'
 import { TestPage } from './pages/TestPage'
@@ -18,15 +19,15 @@ export type Route =
   | 'records'
   | 'settings'
 
-const NAV: { route: Route; label: string; icon: string }[] = [
-  { route: 'home', label: '오늘의 루틴', icon: '🏠' },
-  { route: 'review', label: '오늘의 복습', icon: '🔁' },
-  { route: 'learn', label: '새 단어', icon: '✨' },
-  { route: 'test', label: '단어 테스트', icon: '📝' },
-  { route: 'words', label: '단어장', icon: '📚' },
-  { route: 'mistakes', label: '오답 노트', icon: '❗' },
-  { route: 'records', label: '출석·학습 기록', icon: '📅' },
-  { route: 'settings', label: '설정', icon: '⚙️' },
+const NAV: { route: Route; label: string; icon: NavIconName }[] = [
+  { route: 'home', label: '오늘의 루틴', icon: 'home' },
+  { route: 'review', label: '오늘의 복습', icon: 'review' },
+  { route: 'learn', label: '새 단어', icon: 'learn' },
+  { route: 'test', label: '단어 테스트', icon: 'test' },
+  { route: 'words', label: '단어장', icon: 'words' },
+  { route: 'mistakes', label: '오답 노트', icon: 'mistakes' },
+  { route: 'records', label: '출석·학습 기록', icon: 'records' },
+  { route: 'settings', label: '설정', icon: 'settings' },
 ]
 
 function readHash(): { route: Route; query: URLSearchParams } {
@@ -101,7 +102,7 @@ export default function App() {
             href={`#/${n.route}`}
             className={loc.route === n.route ? 'active' : ''}
           >
-            <span className="nav-icon">{n.icon}</span>
+            <NavIcon name={n.icon} />
             {n.label}
           </a>
         ))}
