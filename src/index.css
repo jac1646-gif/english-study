@@ -585,3 +585,5 @@ body { background-color: #fff; }
   -webkit-text-stroke: 1.4px var(--ink); paint-order: stroke fill; text-shadow: 1.5px 1.5px 0 var(--ink); letter-spacing: .5px;
 }
 .open-menu { border-color: var(--ink); box-shadow: 0 0 0 9px #fff; top: 13px; }
+/* 세 줄 버튼: 한 칸 아래로, 흰 테두리 없이 */
+.open-menu { top: 37px; box-shadow: none; }
