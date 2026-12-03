@@ -347,3 +347,65 @@ input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--blue); c
   .hero-title { font-size: 40px; }
   .sticker { display: none; }
 }
+
+/* ───── 버튼 UI (알약 모양, 얇은 테두리, 또렷한 글씨) ─────
+   카드·배경의 레트로 느낌은 그대로 두고 버튼만 읽기 쉽게 정리 */
+:root {
+  --btn-yellow: #ffc21a;
+  --btn-orange: #f47a45;
+  --btn-blue: #3fb4ea;
+  --btn-border: 1.5px solid #1f1f29;
+}
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: var(--btn-border); border-radius: 999px; padding: 10px 22px;
+  background: var(--btn-yellow); color: #1f1f29; font-family: var(--body); font-size: 15px; font-weight: 700;
+  letter-spacing: -0.1px; line-height: 1.2; box-shadow: none; transition: background .12s, transform .08s, filter .12s;
+}
+.btn:hover:not(:disabled) { transform: none; box-shadow: none; filter: brightness(1.05); }
+.btn:active:not(:disabled) { transform: scale(0.97); box-shadow: none; }
+.btn:focus-visible { outline: 3px solid var(--btn-blue); outline-offset: 2px; }
+.btn:disabled { opacity: .45; }
+.btn.big { padding: 14px 30px; font-size: 17px; font-weight: 700; background: var(--btn-orange); color: #fff; box-shadow: none; }
+.btn.small { padding: 7px 14px; font-size: 13.5px; box-shadow: none; }
+.btn.ghost { background: #fff; color: #1f1f29; }
+.btn.ghost:hover:not(:disabled) { background: #fff8e1; filter: none; }
+.btn.danger { background: #fff; color: #e0452f; border-color: #e0452f; }
+.btn.danger:hover:not(:disabled) { background: #ffece8; filter: none; }
+.btn.pink { background: #ffd3e6; }
+.btn.green { background: #c8f0d3; }
+.hero .btn.big { border-color: #1f1f29; }
+
+/* 선택 막대 위 버튼은 흰 배경으로 또렷하게 */
+.select-bar .btn { background: #fff; }
+.select-bar .btn:first-of-type { background: var(--btn-yellow); }
+.select-bar .btn.danger { color: #e0452f; }
+
+/* 탭·선택 버튼 */
+.seg button {
+  border: var(--btn-border); border-radius: 999px; padding: 8px 16px; background: #fff; font-weight: 600; font-size: 14px;
+}
+.seg button:hover { background: #fff8e1; }
+.seg button.on { background: var(--btn-yellow); color: #1f1f29; box-shadow: none; font-weight: 700; }
+.seg button.on .muted { color: #5d5a6e; }
+
+/* 발음 버튼 */
+.accent-btn, .accent-btn + .accent-btn {
+  display: inline-flex; align-items: center; gap: 6px; border: var(--btn-border); border-radius: 999px; padding: 7px 14px;
+  background: #fff; color: #1f1f29; font-family: var(--body); font-size: 14px; font-weight: 700; box-shadow: none;
+}
+.accent-btn:hover { background: #e6f6fd; }
+.accent-btn:active { transform: scale(0.96); }
+
+/* 객관식 보기 */
+.choice {
+  border: var(--btn-border); border-radius: 18px; box-shadow: none; padding: 16px 18px; font-weight: 600; transition: background .12s;
+}
+.choice:hover:not(:disabled) { background: #fff8e1; transform: none; box-shadow: none; }
+.choice.right { background: #c8f0d3; border-color: #1e9e4a; border-width: 2px; }
+.choice.wrong { background: #ffe1dc; color: #b3261e; border-color: #e0452f; border-width: 2px; }
+.choice .num { border-width: 1.5px; background: var(--btn-yellow); }
+
+/* 사이드바 메뉴: 선택된 메뉴를 노란 알약으로 */
+.sidebar a { border-radius: 999px; padding: 10px 16px; border-width: 1.5px; }
+.sidebar a.active { background: var(--btn-yellow); border-color: #1f1f29; box-shadow: none; }
