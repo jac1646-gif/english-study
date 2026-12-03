@@ -27,11 +27,12 @@ export function SettingsPage() {
       setTest('키를 지웠어요.')
       return
     }
-    setTest('연결 확인 중…')
+    setTest('연결 확인 중… (서버가 붐비면 다른 모델로 다시 시도해서 30초쯤 걸릴 수 있어요)')
     try {
       const p = await getProvider()
       const r = await p.generate('Say "Hello!" in one word.')
-      setTest(`연결 성공 ✅ (AI 답: ${r.trim().slice(0, 40)})`)
+      const used = (p as { lastModel?: string }).lastModel
+      setTest(`연결 성공 ✅ (AI 답: ${r.trim().slice(0, 40)}${used ? ` · 사용한 모델: ${used}` : ''})`)
     } catch (e) {
       setTest(`연결 실패: ${(e as Error).message}`)
     }
