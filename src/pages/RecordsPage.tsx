@@ -74,7 +74,7 @@ export function RecordsPage() {
       </div>
 
       <div className="records">
-        <div className="card">
+        <div className="card window orange">
           <div className="cal-head">
             <button className="btn ghost small" onClick={() => shift(-1)}>
               ◀
@@ -116,7 +116,7 @@ export function RecordsPage() {
           </div>
         </div>
 
-        <div className="card">
+        <div className="card window blue">
           <h2>{formatKoDate(sel)}</h2>
           <p>
             {isAttended(selDay) ? '✅ 출석' : selDay?.restPass ? '😴 쉬는 날' : '출석 안 함'} · 공부{' '}

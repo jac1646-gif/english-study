@@ -103,7 +103,7 @@ export function LearnPage() {
         <div style={{ width: `${((i + 1) / words.length) * 100}%` }} />
       </div>
       {w && (
-        <div className="card flash">
+        <div className="card flash window blue">
           <div className="muted small">
             {w.topic} {w.pos && `· ${w.pos}`}
           </div>

@@ -144,7 +144,7 @@ function RewriteCard({ m, onDone }: { m: Mistake; onDone: (ok: boolean, u: strin
   const [shown, setShown] = useState(false)
   const auto = shown && sameAnswer(input, m.answer)
   return (
-    <div className="card question">
+    <div className="card question window pink">
       <span className="tag">{KIND_LABEL[m.kind]} · 고쳐 쓰기</span>
       <div className="sentence bad-text">{m.prompt}</div>
       <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={3} placeholder="바르게 고쳐 써 보세요" />

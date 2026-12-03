@@ -63,20 +63,30 @@ export function HomePage() {
 
   return (
     <div className="page">
-      <header className="page-head">
-        <div>
-          <h1>{formatKoDate(t)}</h1>
-          <p className="muted">
-            {STAGE_NAME[settings.stage]} 단계 · 오늘 루틴 약{' '}
-            {steps.reduce((a, s) => a + s.minutes, 0)}분
-          </p>
+      <section className="hero">
+        <div className="hero-top">
+          <span className="pill yellow">{formatKoDate(t)}</span>
+          <span className="pill">
+            {STAGE_NAME[settings.stage]} 단계 · 약 {steps.reduce((a, s) => a + s.minutes, 0)}분
+          </span>
         </div>
+        <span className="sparkle" style={{ left: '46%', top: 70 }}>✦</span>
+        <span className="sparkle" style={{ right: 140, top: 150, fontSize: 22 }}>✦</span>
+        <div className="sticker">{attended ? '😎' : '🙂'}</div>
+        <div className="hero-title">
+          TODAY&apos;S
+          <br />
+          ROUTINE
+        </div>
+        <p className="hero-sub">
+          {next ? `다음 할 일: ${next.title}` : '오늘 할 수 있는 루틴을 다 끝냈어요! 🎉'}
+        </p>
         {next && (
           <button className="btn big" onClick={() => start(next.key)}>
             {next.title} 시작 →
           </button>
         )}
-      </header>
+      </section>
 
       <div className="grid3">
         <div className="card stat">
@@ -104,7 +114,7 @@ export function HomePage() {
         </div>
       </div>
 
-      <section className="card">
+      <section className="card window">
         <h2>오늘의 루틴</h2>
         <ol className="routine">
           {steps.map((s, i) => {
@@ -134,7 +144,7 @@ export function HomePage() {
       </section>
 
       {grad && grad.length > 0 && (
-        <section className="card">
+        <section className="card window green">
           <h2>{STAGE_NAME[settings.stage]} 단계 졸업 조건</h2>
           <p className="muted small">
             기간은 상관없어요. 조건을 모두 채우면 다음 단계로 가자고 알려 드릴게요.

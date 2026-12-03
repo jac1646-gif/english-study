@@ -35,7 +35,7 @@ export function QuestionCard({ q, onDone, index, total }: Props) {
   }
 
   return (
-    <div className="card question">
+    <div className="card question window pink">
       <div className="q-head">
         <span className="tag">{TEST_LABEL[q.type]}</span>
         {index != null && total != null && (

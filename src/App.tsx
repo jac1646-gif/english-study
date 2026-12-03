@@ -61,7 +61,13 @@ export default function App() {
       page = <LearnPage key={key} />
       break
     case 'test':
-      page = <TestPage key={key} preset={loc.query.get('set') ?? undefined} />
+      page = (
+        <TestPage
+          key={key}
+          preset={loc.query.get('set') ?? undefined}
+          ids={(loc.query.get('ids') ?? '').split(',').map(Number).filter((n) => n > 0)}
+        />
+      )
       break
     case 'review':
       page = <ReviewPage key={key} mode="review" />
@@ -85,7 +91,10 @@ export default function App() {
   return (
     <div className="layout">
       <nav className="sidebar">
-        <div className="brand">나의 영어 공부</div>
+        <div className="brand">
+          나의 영어 공부
+          <small>TOEFL ★ STUDY ABROAD</small>
+        </div>
         {NAV.map((n) => (
           <a
             key={n.route}
@@ -100,7 +109,32 @@ export default function App() {
           곧 추가: 리스닝 · 스피킹 · 라이팅 (새 토플 유형)
         </div>
       </nav>
-      <main className="content">{page}</main>
+      <div className="main-wrap">
+        <Ticker />
+        <main className="content">{page}</main>
+      </div>
+    </div>
+  )
+}
+
+const TICKER = [
+  'STUDY ABROAD',
+  'TOEFL 기초',
+  'ONE WORD A TIME',
+  '오늘도 한 걸음',
+  'KEEP GOING',
+  '복습이 실력이다',
+]
+
+function Ticker() {
+  const items = [...TICKER, ...TICKER, ...TICKER, ...TICKER]
+  return (
+    <div className="ticker" aria-hidden="true">
+      <div className="ticker-track">
+        {items.map((t, i) => (
+          <span key={i}>{t} ✦</span>
+        ))}
+      </div>
     </div>
   )
 }

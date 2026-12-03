@@ -84,7 +84,7 @@ export function SettingsPage() {
     <div className="page">
       <h1>설정</h1>
 
-      <section className="card form">
+      <section className="card form window">
         <h2>AI 연결 (Gemini)</h2>
         <ol className="guide">
           <li>
@@ -120,7 +120,7 @@ export function SettingsPage() {
         {test && <div className="notice">{test}</div>}
       </section>
 
-      <section className="card form">
+      <section className="card form window">
         <h2>학습</h2>
         <label>지금 단계</label>
         <div className="muted">
@@ -140,7 +140,7 @@ export function SettingsPage() {
         </div>
       </section>
 
-      <section className="card form">
+      <section className="card form window">
         <h2>기록 백업</h2>
         <p className="muted small">
           공부 기록은 이 브라우저 안에 저장돼요. 브라우저 데이터를 지우면 사라지니 가끔 백업해 두세요.

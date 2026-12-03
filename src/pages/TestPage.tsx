@@ -10,17 +10,20 @@ import { getSettings } from '../lib/settings'
 import { useStudyTimer } from '../lib/useStudyTimer'
 import { applyWordResult, wordsIntroducedToday } from '../lib/words'
 
-type SetKey = 'today' | 'learned' | 'weak'
+type SetKey = 'today' | 'learned' | 'weak' | 'selected'
 type TypeKey = TestType | 'mix'
 
 const SET_LABEL: Record<SetKey, string> = {
   today: '오늘 배운 단어',
   learned: '지금까지 배운 단어 (무작위)',
   weak: '자주 틀린 단어',
+  selected: '단어장에서 고른 단어',
 }
 
-async function loadSet(set: SetKey, count: number): Promise<Word[]> {
+async function loadSet(set: SetKey, count: number, ids: number[]): Promise<Word[]> {
   if (set === 'today') return shuffle(await wordsIntroducedToday())
+  if (set === 'selected')
+    return shuffle((await db.words.bulkGet(ids)).filter(Boolean) as Word[])
   const learned = await db.words.where('status').anyOf('learning', 'known').toArray()
   if (set === 'weak') {
     return learned
@@ -31,7 +34,7 @@ async function loadSet(set: SetKey, count: number): Promise<Word[]> {
   return shuffle(learned).slice(0, count)
 }
 
-export function TestPage({ preset }: { preset?: string }) {
+export function TestPage({ preset, ids = [] }: { preset?: string; ids?: number[] }) {
   const [set, setSet] = useState<SetKey>((preset as SetKey) || 'today')
   const [type, setType] = useState<TypeKey>('mix')
   const [count, setCount] = useState(20)
@@ -50,13 +53,14 @@ export function TestPage({ preset }: { preset?: string }) {
     weak: (await db.words.where('status').anyOf('learning', 'known').toArray()).filter(
       (w) => w.wrong > 0,
     ).length,
+    selected: ids.length,
   }))
 
   async function start() {
     setMsg(null)
     setBusy(true)
     try {
-      let words = await loadSet(set, count)
+      let words = await loadSet(set, count, ids)
       if (words.length === 0) {
         setMsg('이 범위에는 아직 단어가 없어요. 먼저 새 단어를 배워 주세요.')
         return
@@ -183,10 +187,10 @@ export function TestPage({ preset }: { preset?: string }) {
     <div className="page">
       <h1>단어 테스트</h1>
       {msg && <div className="notice">{msg}</div>}
-      <div className="card form">
+      <div className="card form window blue">
         <label>범위</label>
         <div className="seg">
-          {(Object.keys(SET_LABEL) as SetKey[]).map((k) => (
+          {(Object.keys(SET_LABEL) as SetKey[]).filter((k) => k !== 'selected' || ids.length > 0).map((k) => (
             <button key={k} className={set === k ? 'on' : ''} onClick={() => setSet(k)}>
               {SET_LABEL[k]} <span className="muted">({counts?.[k] ?? 0})</span>
             </button>
@@ -200,7 +204,7 @@ export function TestPage({ preset }: { preset?: string }) {
             </button>
           ))}
         </div>
-        {set !== 'today' && (
+        {set !== 'today' && set !== 'selected' && (
           <>
             <label>문제 수</label>
             <div className="seg">
