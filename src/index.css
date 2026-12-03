@@ -451,3 +451,16 @@ body { line-height: 1.5; }
 }
 .brand small { white-space: nowrap; letter-spacing: .3px; font-size: 10px; }
 .brand-row .brand { padding-right: 0; }
+
+/* 메뉴 버튼 크기 축소 + 세 줄 버튼은 위 검은 띠 왼쪽 구석에 */
+.menu-toggle { width: 22px; height: 22px; border-width: 1.5px; }
+.menu-toggle svg { width: 11px; height: 11px; }
+.open-menu {
+  left: 10px; top: 11px; width: 24px; height: 24px; box-shadow: none; border-color: var(--yellow);
+}
+.open-menu svg { width: 13px; height: 13px; }
+.layout.collapsed .ticker { padding-left: 44px; }
+.brand-row .menu-toggle { margin-top: 4px; }
+/* 흐르는 글자가 세 줄 버튼 밑으로 지나가지 않도록 버튼 주변을 검은 띠 색으로 덮는다 */
+.open-menu { box-shadow: 0 0 0 11px var(--ink), -14px 0 0 11px var(--ink); }
+.layout.collapsed .ticker { padding-left: 0; }
