@@ -19,7 +19,7 @@
   --shadow-sm: 3px 3px 0 var(--ink);
   --radius: 18px;
   --display: 'Bagel Fat One', 'Black Han Sans', 'Arial Black', sans-serif;
-  --body: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  --body: 'NanumSquareNeo', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
   --mono: 'Space Mono', ui-monospace, monospace;
   /* 예전 변수 이름 호환 */
   --text: var(--ink);
@@ -429,3 +429,6 @@ input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--blue); c
 .nav-badge svg { display: block; }
 .nav-badge { background: var(--yellow); }
 .sidebar a.active .nav-badge { background: #fff4dc; }
+
+body { line-height: 1.5; }
+.r-body .small { margin-top: 2px; }
