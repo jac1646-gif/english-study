@@ -9,6 +9,7 @@ export type NavIconName =
   | 'learn'
   | 'test'
   | 'listening'
+  | 'speaking'
   | 'writing'
   | 'words'
   | 'mistakes'
@@ -86,6 +87,17 @@ function Glyph({ name, id }: { name: NavIconName; id: string }) {
           <rect x="19.7" y="16.2" width="6" height="9.3" rx="2.6" fill={face} />
           <rect x="9.9" y="18.3" width="1.6" height="5.1" rx="0.8" fill={DARK} />
           <rect x="20.5" y="18.3" width="1.6" height="5.1" rx="0.8" fill={DARK} />
+        </>
+      )
+    case 'speaking':
+      return (
+        <>
+          <rect x="11.6" y="5.5" width="8.8" height="13.5" rx="4.4" fill={face} />
+          <path d="M8.4 14.2a7.6 7.6 0 0 0 15.2 0" stroke={deep} strokeWidth="2.6" strokeLinecap="round" fill="none" />
+          <rect x="14.7" y="21.4" width="2.6" height="3.4" rx="0.9" fill={deep} />
+          <rect x="11.2" y="24.2" width="9.6" height="2.4" rx="1.2" fill={deep} />
+          <rect x="14" y="9" width="4" height="1.7" rx="0.85" fill={DARK} />
+          <rect x="14" y="12.4" width="4" height="1.7" rx="0.85" fill={DARK} />
         </>
       )
     case 'writing':

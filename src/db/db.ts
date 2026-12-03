@@ -33,7 +33,7 @@ export interface Word {
 }
 
 /** 오답 종류. 이후 단계 기능도 같은 테이블을 사용한다. */
-export type MistakeKind = 'word' | 'dictation' | 'response' | 'sentence' | 'conversation' | 'writing'
+export type MistakeKind = 'word' | 'dictation' | 'response' | 'sentence' | 'repeat' | 'conversation' | 'writing'
 
 /** 단어 오답의 테스트 유형 */
 export type TestType = 'en2ko' | 'ko2en' | 'listen' | 'blank' | 'synonym'
@@ -73,6 +73,7 @@ export type Activity =
   | 'dictation'
   | 'listening'
   | 'sentence'
+  | 'repeat'
   | 'conversation'
   | 'writing'
 

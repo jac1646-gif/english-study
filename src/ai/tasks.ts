@@ -239,3 +239,63 @@ JSON 형식: {"items":[{"context":"...","answer":"...","ko":"...","extra":"..."}
   await db.sentences.bulkAdd(rows)
   return rows.length
 }
+
+export interface InterviewAnswerFeedback {
+  question: string
+  said: string
+  feedback: string
+  better: string
+  corrections: Correction[]
+}
+
+export interface InterviewFeedback {
+  score: number
+  summary: string
+  answers: InterviewAnswerFeedback[]
+  tips: string[]
+}
+
+/** AI 인터뷰 대답 평가 (음성 인식 결과를 받아서) */
+export async function gradeInterview(
+  topic: string,
+  qa: { question: string; said: string }[],
+): Promise<InterviewFeedback> {
+  const p = await getProvider()
+  const list = qa
+    .map((x, i) => `Q${i + 1}. ${x.question}\nA${i + 1}. ${x.said.trim() || '(대답 없음)'}`)
+    .join('\n\n')
+  const out = await generateJson<InterviewFeedback>(
+    p,
+    `토플 기초반 학생이 새 토플 스피킹 "Take an Interview" 유형을 연습했어. 주제: ${topic}
+학생의 대답은 **음성 인식으로 받아 적은 글**이라 문장부호·대문자가 없고, 인식 실수가 조금 있을 수 있어. 문장부호·대문자는 지적하지 말고, 인식 실수로 보이는 건 너그럽게 봐 줘.
+
+${list}
+
+규칙:
+- answers: 질문마다 하나씩 (순서 그대로). said는 학생 대답 그대로.
+  - feedback: 잘한 점 + 고칠 점을 한국어 1~3문장.
+  - better: 학생 수준보다 조금만 높은, 자연스러운 모범 대답 (2~4문장, 쉬운 단어).
+  - corrections: 문법·단어가 틀린 부분. original은 학생 대답 일부를 그대로, fixed는 고친 표현, why는 한국어 설명, category는 ${WRITING_CATEGORIES.join(', ')} 중 하나. 없으면 빈 배열.
+- score: 0~5 정수 (토플 스피킹 기준: 질문에 맞는 대답, 이유·예시, 문법, 어휘). 대답이 너무 짧으면 낮게.
+- summary: 한국어 총평 2~3문장, 잘한 점 먼저.
+- tips: 다음에 써 보면 좋은 대답 패턴 2~3개 (예: "I think ... because ...") 한국어 설명 포함.
+
+JSON 형식: {"score":3,"summary":"...","answers":[{"question":"...","said":"...","feedback":"...","better":"...","corrections":[{"original":"...","fixed":"...","why":"...","category":"..."}]}],"tips":["..."]}`,
+    SYSTEM,
+  )
+  return {
+    score: Math.max(0, Math.min(5, Math.round(Number(out.score) || 0))),
+    summary: out.summary ?? '',
+    answers: qa.map((x, i) => {
+      const a = out.answers?.[i]
+      return {
+        question: x.question,
+        said: x.said,
+        feedback: a?.feedback ?? '',
+        better: a?.better ?? '',
+        corrections: (a?.corrections ?? []).filter((c) => c.original && c.fixed && c.original.trim() !== c.fixed.trim()),
+      }
+    }),
+    tips: out.tips ?? [],
+  }
+}

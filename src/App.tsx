@@ -6,6 +6,7 @@ import { LearnPage } from './pages/LearnPage'
 import { TestPage } from './pages/TestPage'
 import { ListeningPage } from './pages/ListeningPage'
 import { WritingPage } from './pages/WritingPage'
+import { SpeakingPage } from './pages/SpeakingPage'
 import { ReviewPage } from './pages/ReviewPage'
 import { WordsPage } from './pages/WordsPage'
 import { RecordsPage } from './pages/RecordsPage'
@@ -16,6 +17,7 @@ export type Route =
   | 'learn'
   | 'test'
   | 'listening'
+  | 'speaking'
   | 'writing'
   | 'review'
   | 'mistakes'
@@ -29,6 +31,7 @@ const NAV: { route: Route; label: string; icon: NavIconName }[] = [
   { route: 'learn', label: '새 단어', icon: 'learn' },
   { route: 'test', label: '단어 테스트', icon: 'test' },
   { route: 'listening', label: '리스닝', icon: 'listening' },
+  { route: 'speaking', label: '스피킹', icon: 'speaking' },
   { route: 'writing', label: '라이팅', icon: 'writing' },
   { route: 'words', label: '단어장', icon: 'words' },
   { route: 'mistakes', label: '오답 노트', icon: 'mistakes' },
@@ -98,6 +101,9 @@ export default function App() {
     case 'listening':
       page = <ListeningPage key={key} initialTab={loc.query.get('tab') ?? undefined} />
       break
+    case 'speaking':
+      page = <SpeakingPage key={key} initialTab={loc.query.get('tab') ?? undefined} />
+      break
     case 'writing':
       page = <WritingPage key={key} initialTab={loc.query.get('tab') ?? undefined} />
       break
@@ -144,9 +150,6 @@ export default function App() {
             {n.label}
           </a>
         ))}
-        <div className="nav-soon muted small">
-          곧 추가: 스피킹 (듣고 따라 말하기 · AI 인터뷰)
-        </div>
       </nav>
       {collapsed && (
         <button className="menu-toggle open-menu" onClick={() => toggleMenu(false)} title="메뉴 보이기" aria-label="메뉴 보이기">

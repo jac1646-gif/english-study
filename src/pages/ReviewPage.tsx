@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type ListenItem, type Mistake, type MistakeKind, type SentenceItem } from '../db/db'
 import { BuildSentenceCard } from '../components/BuildSentenceCard'
+import { RepeatCard } from '../components/RepeatCard'
 import { DictationCard, ResponseCard } from '../components/ListeningCards'
 import { go } from '../App'
 import { QuestionCard } from '../components/QuestionCard'
@@ -17,6 +18,7 @@ const KIND_LABEL: Record<MistakeKind, string> = {
   dictation: '받아쓰기',
   response: '응답 고르기',
   sentence: '문장 만들기',
+  repeat: '따라 말하기',
   conversation: '회화',
   writing: '작문',
 }
@@ -47,7 +49,7 @@ function ReviewSession() {
           if (!w) continue
           const t = m.testType && canAsk(w, m.testType) ? m.testType : 'ko2en'
           out.push({ m, q: makeQuestion(w, t, pool) })
-        } else if ((m.kind === 'dictation' || m.kind === 'response') && m.refId != null) {
+        } else if ((m.kind === 'dictation' || m.kind === 'response' || m.kind === 'repeat') && m.refId != null) {
           const li = await db.listening.get(m.refId)
           out.push(li ? { m, li } : { m })
         } else if (m.kind === 'sentence' && m.refId != null) {
@@ -143,6 +145,8 @@ function ReviewSession() {
         <QuestionCard q={it.q} onDone={onAnswer} index={idx} total={items.length} />
       ) : it.li && it.m.kind === 'dictation' ? (
         <DictationCard key={it.m.id} item={it.li} accent="US" index={idx} total={items.length} onDone={(ok, u) => onAnswer(ok, u)} />
+      ) : it.li && it.m.kind === 'repeat' ? (
+        <RepeatCard key={it.m.id} item={it.li} index={idx} total={items.length} onDone={(ok, u) => onAnswer(ok, u)} />
       ) : it.si ? (
         <BuildSentenceCard key={it.m.id} item={it.si} index={idx} total={items.length} onDone={onAnswer} />
       ) : it.li && it.m.kind === 'response' ? (

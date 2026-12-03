@@ -528,3 +528,32 @@ body { line-height: 1.5; }
 .past-item { border: 2px solid var(--ink); border-radius: 12px; padding: 10px 14px; background: #fff; }
 .past-item summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .past-body { margin-top: 10px; }
+
+/* ───────── 스피킹 ───────── */
+.mic-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.mic-btn {
+  font: inherit; font-size: 18px; font-weight: 800; padding: 14px 28px; border-radius: 999px; cursor: pointer;
+  border: 1.5px solid var(--ink); background: var(--orange); color: #fff; display: inline-flex; align-items: center; gap: 10px;
+}
+.mic-btn:hover { filter: brightness(1.05); }
+.mic-btn.on { background: var(--red); }
+.mic-dot { width: 12px; height: 12px; border-radius: 50%; background: #fff; animation: micPulse 1s infinite; }
+@keyframes micPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
+.live-text {
+  border: 2px dashed var(--ink); border-radius: 12px; padding: 12px 14px; background: #fff; font-size: 18px;
+  font-weight: 700; min-height: 52px; line-height: 1.5;
+}
+.countdown { font-family: var(--display); font-size: 28px; }
+.countdown.hurry { color: var(--red); }
+.recorder { display: flex; flex-direction: column; gap: 10px; }
+.interviewer { display: flex; align-items: flex-start; gap: 12px; }
+.interviewer-face { font-size: 40px; line-height: 1; }
+.said { background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 10px 14px; font-weight: 600; line-height: 1.5; width: 100%; box-sizing: border-box; }
+.qa-block { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; border-top: 2px dashed #d8d1bf; }
+.model-answer { background: #f1fbf3; border: 2px solid var(--ink); border-radius: 12px; padding: 10px 14px; line-height: 1.55; }
+.model-answer .icon-btn { font-size: 18px; }
+.corrections.plain { list-style: none; padding-left: 0; gap: 8px; }
+.topic-chips .chip { cursor: pointer; font: inherit; font-size: 14px; font-weight: 700; }
+.topic-chips .chip.on { background: var(--yellow); box-shadow: var(--shadow-sm); }
+.topic-chips .chip .muted { font-weight: 400; font-size: 12px; }
+.warn-card { background: #fff6cf; }

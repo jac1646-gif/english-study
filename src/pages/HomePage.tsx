@@ -55,6 +55,14 @@ export function HomePage() {
       if (r) return { text: '응답 고르기 완료 · 받아쓰기 남음', done: false }
       return { text: '받아쓰기 10문장 + 응답 고르기 8문제', done: false }
     }
+    if (key === 'conversation') {
+      const r = todaySessions!.some((s) => s.activity === 'repeat')
+      const iv = todaySessions!.some((s) => s.activity === 'conversation')
+      if (r && iv) return { text: '완료', done: true }
+      if (r) return { text: '따라 말하기 완료 · AI 인터뷰 남음', done: false }
+      if (iv) return { text: '인터뷰 완료 · 따라 말하기 남음', done: false }
+      return { text: '따라 말하기 7문장 + AI 인터뷰 질문 4개', done: false }
+    }
     if (key === 'writing') {
       const b = todaySessions!.some((s) => s.activity === 'sentence')
       const w = todaySessions!.some((s) => s.activity === 'writing')
@@ -75,6 +83,9 @@ export function HomePage() {
     } else if (key === 'dictation') {
       const d = todaySessions!.some((s) => s.activity === 'dictation')
       go('listening', d ? { tab: 'response' } : undefined)
+    } else if (key === 'conversation') {
+      const r = todaySessions!.some((s) => s.activity === 'repeat')
+      go('speaking', r ? { tab: 'interview' } : undefined)
     } else if (key === 'writing') {
       const b = todaySessions!.some((s) => s.activity === 'sentence')
       go('writing', b ? { tab: 'compose' } : undefined)
@@ -160,8 +171,8 @@ export function HomePage() {
           })}
         </ol>
         <p className="muted small">
-          복습을 먼저 하고 새 학습을 하는 순서예요. 4번(듣고 따라 말하기 · AI 인터뷰)은
-          곧 추가돼요.
+          복습을 먼저 하고 새 학습을 하는 순서예요. 3~5번은 새 토플 유형(리스닝 · 스피킹 · 라이팅)
+          연습이에요. AI 첨삭·인터뷰 평가는 설정에 Gemini 키가 있어야 해요.
         </p>
       </section>
 
