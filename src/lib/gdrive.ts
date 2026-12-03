@@ -8,7 +8,8 @@ import { useSyncExternalStore } from 'react'
 import { isFreshLocal, makeBackup, onDataChange, restoreBackup, type BackupData } from './backup'
 
 /** 구글 클라우드에서 만든 OAuth 클라이언트 ID (공개돼도 되는 값) */
-export const GOOGLE_CLIENT_ID: string = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
+export const GOOGLE_CLIENT_ID: string = import.meta.env.VITE_GOOGLE_CLIENT_ID ||
+  '357766780194-b9qakgljfladc09ujarlro1iaq80ogbo.apps.googleusercontent.com'
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.appdata openid email'
 const FILE_NAME = 'english-study-backup.json'
