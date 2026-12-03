@@ -65,10 +65,10 @@ export function ScrollWaves() {
 
   return (
     <div className="scroll-waves" aria-hidden="true">
-      <svg viewBox={`${PAD} 0 1000 ${H}`} preserveAspectRatio="none" width="100%" height="100%">
+      <svg viewBox={`${PAD} 0 1000 ${H + 60}`} preserveAspectRatio="none" width="100%" height="100%">
         {LAYERS.map((L, i) => (
           <g key={i} ref={(el) => void (refs.current[i] = el)}>
-            <path d={wavePath(W, L.period, L.amp, L.base, H)} fill={L.color} opacity={L.opacity} />
+            <path d={wavePath(W, L.period, L.amp, L.base, H + 120)} fill={L.color} opacity={L.opacity} />
           </g>
         ))}
       </svg>
