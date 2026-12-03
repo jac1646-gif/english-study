@@ -1,8 +1,9 @@
 /**
- * 메뉴 아이콘: 홈 화면 스마일 스티커와 같은 느낌.
- * 노란 동그라미 배지 + 스마일 이모지처럼 주황빛 노랑 그라데이션 그림, 짙은 갈색 디테일.
- * 하이라이트는 거의 쓰지 않는다.
+ * 메뉴 아이콘: 손으로 대충 그린 낙서(두들) 느낌.
+ * 검은 손그림 선 + 살짝 어긋나게 칠한 색 덩어리. 일부러 삐뚤삐뚤하게(선을 흔드는 필터).
  */
+import type { ReactNode } from 'react'
+
 export type NavIconName =
   | 'home'
   | 'review'
@@ -16,148 +17,197 @@ export type NavIconName =
   | 'records'
   | 'settings'
 
-const DARK = '#3b2a22'
+const INK = '#22202b'
+const C = {
+  yellow: '#ffd23f',
+  pink: '#ff9cc6',
+  sky: '#8fd8f7',
+  green: '#93dfa5',
+  orange: '#ffad7a',
+  purple: '#c3b8ff',
+}
 
-function Defs({ id }: { id: string }) {
+/** 귀여운 얼굴 (점 눈 두 개 + 작은 웃음) */
+function Face({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   return (
-    <defs>
-      {/* 스마일 이모지 얼굴 색 */}
-      <linearGradient id={`${id}-face`} x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="#ffb86b" />
-        <stop offset="0.45" stopColor="#ff9638" />
-        <stop offset="1" stopColor="#ef6418" />
-      </linearGradient>
-      <linearGradient id={`${id}-deep`} x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="#ff9a52" />
-        <stop offset="0.45" stopColor="#f5752a" />
-        <stop offset="1" stopColor="#d44e0e" />
-      </linearGradient>
-      <filter id={`${id}-pop`} x="-30%" y="-30%" width="160%" height="170%">
-        {/* 테두리 없이 부드러운 그림자로만 띄운다 */}
-        <feDropShadow dx="0" dy="1.4" stdDeviation="1" floodColor="#9c3f00" floodOpacity="0.38" />
-      </filter>
-    </defs>
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <circle cx="-2.2" cy="0" r="0.95" fill={INK} stroke="none" />
+      <circle cx="2.2" cy="0" r="0.95" fill={INK} stroke="none" />
+      <path d="M-1.3 1.9q1.3 1.1 2.6 0" />
+    </g>
   )
 }
 
-function Glyph({ name, id }: { name: NavIconName; id: string }) {
-  const face = `url(#${id}-face)`
-  const deep = `url(#${id}-deep)`
-  switch (name) {
-    case 'home':
-      return (
-        <>
-          <rect x="9.5" y="14" width="13" height="11" rx="2" fill={face} />
-          <path d="M16 6.5 25.3 14.4c.7.6.3 1.6-.6 1.6H7.3c-.9 0-1.3-1-.6-1.6L16 6.5Z" fill={deep} />
-          <rect x="14" y="18.3" width="4" height="6.7" rx="1.6" fill={DARK} />
-        </>
-      )
-    case 'review':
-      return (
-        <>
-          <path d="M16 6a9.5 9.5 0 0 1 9.1 6.8h-4.2a5.6 5.6 0 0 0-9.4-.6l2.6 2.5H6.5V7.1l2.4 2.3A9.5 9.5 0 0 1 16 6Z" fill={face} />
-          <path d="M16 25.5a9.5 9.5 0 0 1-9.1-6.8h4.2a5.6 5.6 0 0 0 9.4.6l-2.6-2.5h7.6v7.6l-2.4-2.3A9.5 9.5 0 0 1 16 25.5Z" fill={deep} />
-        </>
-      )
-    case 'learn':
-      return (
-        <>
-          <path d="M14 5.5c.9 5 2.8 6.9 7.8 7.8-5 .9-6.9 2.8-7.8 7.8-.9-5-2.8-6.9-7.8-7.8 5-.9 6.9-2.8 7.8-7.8Z" fill={face} />
-          <path d="M22.5 17.2c.4 2.1 1.2 2.9 3.3 3.3-2.1.4-2.9 1.2-3.3 3.3-.4-2.1-1.2-2.9-3.3-3.3 2.1-.4 2.9-1.2 3.3-3.3Z" fill={deep} />
-        </>
-      )
-    case 'test':
-      return (
-        <>
-          <rect x="8" y="6.5" width="13" height="18" rx="2.2" fill={face} />
-          <rect x="10.6" y="10.2" width="7.8" height="1.8" rx="0.9" fill={DARK} />
-          <rect x="10.6" y="13.8" width="5.8" height="1.8" rx="0.9" fill={DARK} />
-          <rect x="10.6" y="17.4" width="6.8" height="1.8" rx="0.9" fill={DARK} />
-          <g transform="rotate(40 21 18)">
-            <rect x="19.4" y="9" width="3.6" height="13" rx="1.1" fill={deep} />
-            <path d="M19.4 22h3.6l-1.8 3.3Z" fill={DARK} />
-          </g>
-        </>
-      )
-    case 'listening':
-      return (
-        <>
-          <path d="M8.6 19v-3a7.4 7.4 0 0 1 14.8 0v3" stroke={deep} strokeWidth="2.8" strokeLinecap="round" fill="none" />
-          <rect x="6.3" y="16.2" width="6" height="9.3" rx="2.6" fill={face} />
-          <rect x="19.7" y="16.2" width="6" height="9.3" rx="2.6" fill={face} />
-          <rect x="9.9" y="18.3" width="1.6" height="5.1" rx="0.8" fill={DARK} />
-          <rect x="20.5" y="18.3" width="1.6" height="5.1" rx="0.8" fill={DARK} />
-        </>
-      )
-    case 'speaking':
-      return (
-        <>
-          <rect x="11.6" y="5.5" width="8.8" height="13.5" rx="4.4" fill={face} />
-          <path d="M8.4 14.2a7.6 7.6 0 0 0 15.2 0" stroke={deep} strokeWidth="2.6" strokeLinecap="round" fill="none" />
-          <rect x="14.7" y="21.4" width="2.6" height="3.4" rx="0.9" fill={deep} />
-          <rect x="11.2" y="24.2" width="9.6" height="2.4" rx="1.2" fill={deep} />
-          <rect x="14" y="9" width="4" height="1.7" rx="0.85" fill={DARK} />
-          <rect x="14" y="12.4" width="4" height="1.7" rx="0.85" fill={DARK} />
-        </>
-      )
-    case 'writing':
-      return (
-        <>
-          <rect x="6" y="9" width="20" height="14.5" rx="2.6" fill={face} />
-          <path d="M6.6 10.4 16 17.4l9.4-7a2.6 2.6 0 0 0-2-1.4H8.6a2.6 2.6 0 0 0-2 1.4Z" fill={deep} />
-          <path d="m9.5 12.2 6.5 4.6 6.5-4.6" stroke={DARK} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-        </>
-      )
-    case 'words':
-      return (
-        <>
-          <rect x="7" y="19" width="18" height="5.5" rx="1.6" fill={deep} />
-          <rect x="8.5" y="13.5" width="15.5" height="5.5" rx="1.6" fill={face} />
-          <rect x="20.6" y="14.8" width="2" height="3" rx="0.5" fill={DARK} />
-          <rect x="9.5" y="8" width="13" height="5.5" rx="1.6" fill={deep} transform="rotate(-6 16 10.7)" />
-        </>
-      )
-    case 'mistakes':
-      return (
-        <>
-          <circle cx="16" cy="15.5" r="9" fill={face} />
-          <rect x="14.4" y="9.6" width="3.2" height="8" rx="1.6" fill={DARK} />
-          <circle cx="16" cy="20.6" r="1.8" fill={DARK} />
-        </>
-      )
-    case 'records':
-      return (
-        <>
-          <rect x="7" y="8.5" width="18" height="16" rx="3" fill={face} />
-          <path d="M7 11.5a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v2.5H7Z" fill={deep} />
-          <rect x="10.8" y="6.3" width="2.2" height="4.6" rx="1.1" fill={DARK} />
-          <rect x="19" y="6.3" width="2.2" height="4.6" rx="1.1" fill={DARK} />
-          <path d="m11.8 18.8 2.6 2.6 5.6-5.6" stroke={DARK} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-        </>
-      )
-    case 'settings': {
-      const teeth = Array.from({ length: 8 }, (_, i) => (
-        <rect key={i} x="14.2" y="6" width="3.6" height="5" rx="1.2" fill={deep} transform={`rotate(${i * 45} 16 15.5)`} />
-      ))
-      return (
-        <>
-          {teeth}
-          <circle cx="16" cy="15.5" r="7.2" fill={face} />
-          <circle cx="16" cy="15.5" r="2.8" fill={DARK} />
-        </>
-      )
-    }
+function gear(cx: number, cy: number, r: number, bump: number, n: number) {
+  const pts: string[] = []
+  const steps = n * 4
+  for (let i = 0; i < steps; i++) {
+    const a = (i / steps) * Math.PI * 2 + 0.2
+    const rr = i % 4 < 2 ? r + bump : r
+    pts.push(`${(cx + Math.cos(a) * rr).toFixed(1)} ${(cy + Math.sin(a) * rr).toFixed(1)}`)
   }
+  return 'M' + pts.join('L') + 'Z'
+}
+
+/** 색 덩어리 (선과 살짝 어긋나게) + 손그림 선 */
+const GLYPHS: Record<NavIconName, { blob: ReactNode; line: ReactNode }> = {
+  home: {
+    blob: <path d="M7 15 16 7.5 25 15v10.5H7Z" fill={C.yellow} />,
+    line: (
+      <>
+        <path d="M5.5 15.5 16 6.5l10.5 9" />
+        <path d="M8 13.6V25.8h16V13.6" />
+        <path d="M21 9.6V6.8h2.4v5" />
+        <path d="M22.6 4.4q1-1.2 0-2.4" />
+        <path d="M14 25.8v-5.2q2-1.4 4 0v5.2" />
+        <Face x={16} y={15.6} s={0.9} />
+      </>
+    ),
+  },
+  review: {
+    blob: <circle cx="17" cy="17" r="8.5" fill={C.sky} />,
+    line: (
+      <>
+        <path d="M24.6 13.4A9 9 0 0 0 8.2 11.6" />
+        <path d="M7.6 7.4l.6 4.4 4.3-.8" />
+        <path d="M7.4 18.6a9 9 0 0 0 16.4 1.8" />
+        <path d="M24.4 24.6l-.6-4.4-4.3.8" />
+        <Face x={16} y={15.4} s={0.85} />
+      </>
+    ),
+  },
+  learn: {
+    blob: <path d="M15.5 6.5l2.7 6 6.4.7-4.8 4.3 1.4 6.3-5.7-3.3-5.6 3.3 1.3-6.3-4.8-4.3 6.4-.7Z" fill={C.yellow} transform="translate(1 1)" />,
+    line: (
+      <>
+        <path d="M16 5l2.7 6 6.4.7-4.8 4.3 1.4 6.3L16 19l-5.7 3.3 1.4-6.3-4.8-4.3 6.4-.7Z" />
+        <Face x={16} y={14.2} s={0.75} />
+        <path d="M26 22.5v4M24 24.5h4" />
+        <path d="M5.5 23.5v2.6M4.2 24.8h2.6" />
+      </>
+    ),
+  },
+  test: {
+    blob: <rect x="8.5" y="6.5" width="14" height="19" rx="2" fill={C.pink} />,
+    line: (
+      <>
+        <path d="M7.5 5.5h13.6l2.4 2.6v17.4H7.5Z" />
+        <path d="M10.6 11.4l1.4 1.5 2.6-3" />
+        <path d="M16.4 11.6h4" />
+        <path d="M10.6 17.4l1.4 1.5 2.6-3" />
+        <path d="M16.4 17.6h4" />
+        <path d="M10.8 22.6h6" />
+        <path d="M26.6 12.4l-6.4 12.2-2 1.2.1-2.4 6.4-12.2Z" fill="#fff" />
+      </>
+    ),
+  },
+  listening: {
+    blob: (
+      <>
+        <rect x="6.5" y="16.5" width="6" height="9" rx="2.5" fill={C.orange} />
+        <rect x="20.5" y="16.5" width="6" height="9" rx="2.5" fill={C.orange} />
+      </>
+    ),
+    line: (
+      <>
+        <path d="M7.5 19.5v-3.6a8.5 8.5 0 0 1 17 0v3.6" />
+        <rect x="5.6" y="16" width="5.6" height="9" rx="2.4" />
+        <rect x="20.8" y="16" width="5.6" height="9" rx="2.4" />
+        <path d="M15 12.6v5.2" />
+        <circle cx="13.9" cy="18" r="1.3" />
+        <path d="M15 12.6l2.4 1" />
+      </>
+    ),
+  },
+  speaking: {
+    blob: <rect x="12" y="5.5" width="9" height="13.5" rx="4.5" fill={C.pink} />,
+    line: (
+      <>
+        <rect x="11" y="4.6" width="9" height="13.6" rx="4.5" />
+        <path d="M7.8 14.2a7.7 7.7 0 0 0 15.4 0" />
+        <path d="M15.5 21.9v4M11.6 26.2h7.8" />
+        <Face x={15.5} y={10.6} s={0.75} />
+        <path d="M25.6 7.8q1.6 2.2 0 4.4M27.8 6.4q2.6 3.6 0 7.2" />
+      </>
+    ),
+  },
+  writing: {
+    blob: <rect x="6.5" y="10" width="20" height="14" rx="1.6" fill={C.sky} />,
+    line: (
+      <>
+        <rect x="5.5" y="9" width="20.5" height="14.5" rx="1.6" />
+        <path d="M5.8 9.6l10 7.4 10-7.4" />
+        <path d="M23.6 21.6q-2.4-1.8-1.2-3.2 .9-.9 1.6.2.7-1.1 1.6-.2 1.2 1.4-2 3.2Z" fill={C.pink} />
+      </>
+    ),
+  },
+  words: {
+    blob: <path d="M5.5 9.5q5-2 10.5 1 5.5-3 10.5-1v15q-5-2-10.5 1-5.5-3-10.5-1Z" fill={C.green} transform="translate(.8 1)" />,
+    line: (
+      <>
+        <path d="M4.8 8.4q5.4-2.2 11.2 1.2 5.8-3.4 11.2-1.2v15.6q-5.4-2.2-11.2 1.2-5.8-3.4-11.2-1.2Z" />
+        <path d="M16 9.6v15.6" />
+        <path d="M7.8 12.6q2.8-.8 5.2.4M7.8 16.4q2.8-.8 5.2.4" />
+        <path d="M19 13q2.6-1 5.2-.2" />
+        <path d="M19 16.6q2.4-.7 4.6 0" />
+      </>
+    ),
+  },
+  mistakes: {
+    blob: <path d="M16 6 27 25H5Z" fill={C.pink} transform="translate(.9 1)" />,
+    line: (
+      <>
+        <path d="M15.6 5.2q.8-.6 1.4.4l9.8 17.6q.5 1.4-1 1.6H6.4q-1.6-.2-1-1.6l9.8-17.6Z" />
+        <path d="M16 11.4v6.2" />
+        <circle cx="16" cy="21" r="1" fill={INK} stroke="none" />
+      </>
+    ),
+  },
+  records: {
+    blob: <rect x="6.5" y="8.5" width="19.5" height="17" rx="2.5" fill={C.yellow} />,
+    line: (
+      <>
+        <rect x="5.5" y="7.4" width="20.5" height="17.6" rx="2.6" />
+        <path d="M5.8 12.6h20" />
+        <path d="M10.6 5v4.6M21 5v4.6" />
+        <path d="M11.4 18.4l2.8 2.8 5.6-5.6" />
+      </>
+    ),
+  },
+  settings: {
+    blob: <circle cx="17" cy="17" r="8" fill={C.purple} />,
+    line: (
+      <>
+        <path d={gear(16, 16, 8.2, 2.2, 7)} />
+        <circle cx="16" cy="16" r="3.2" />
+      </>
+    ),
+  },
 }
 
 export function NavIcon({ name }: { name: NavIconName }) {
-  const id = `ni-${name}`
+  const g = GLYPHS[name]
+  const id = `doodle-${name}`
   return (
-    <span className="nav-badge">
-      <svg width="40" height="40" viewBox="4.2 3.6 23.6 23.6" aria-hidden="true">
-        <Defs id={id} />
-        <g filter={`url(#${id}-pop)`}>
-          <Glyph name={name} id={id} />
+    <span className="nav-doodle">
+      <svg width="34" height="34" viewBox="2 2 28 28" aria-hidden="true">
+        <defs>
+          {/* 선을 살짝 흔들어서 손으로 그린 느낌 */}
+          <filter id={id} x="-10%" y="-10%" width="120%" height="120%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="1" seed={name.length * 7} />
+            <feDisplacementMap in="SourceGraphic" scale="1.1" />
+          </filter>
+        </defs>
+        <g opacity="0.95">{g.blob}</g>
+        <g
+          filter={`url(#${id})`}
+          fill="none"
+          stroke={INK}
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          {g.line}
         </g>
       </svg>
     </span>

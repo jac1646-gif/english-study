@@ -557,3 +557,23 @@ body { line-height: 1.5; }
 .topic-chips .chip.on { background: var(--yellow); box-shadow: var(--shadow-sm); }
 .topic-chips .chip .muted { font-weight: 400; font-size: 12px; }
 .warn-card { background: #fff6cf; }
+
+/* ───────── 왼쪽 메뉴: 흰 땡땡이 배경 + 따로 스크롤 + 낙서 아이콘 ───────── */
+.sidebar {
+  background-color: #fff;
+  background-image: radial-gradient(rgba(61, 63, 214, .16) 1.6px, transparent 1.7px);
+  background-size: 18px 18px;
+  overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: #c9c6dd transparent;
+}
+.sidebar::-webkit-scrollbar { width: 6px; }
+.sidebar::-webkit-scrollbar-thumb { background: #c9c6dd; border-radius: 6px; }
+.sidebar a { color: var(--ink); flex-shrink: 0; }
+.sidebar a:hover { background: #fff6cf; }
+.sidebar a.active { background: var(--btn-yellow); }
+.brand small { color: var(--ink); }
+.nav-doodle { width: 40px; height: 40px; flex-shrink: 0; display: grid; place-items: center; transition: transform .15s; }
+.nav-doodle svg { display: block; overflow: visible; }
+.sidebar a:hover .nav-doodle { transform: rotate(-10deg) scale(1.08); }
+.sidebar a.active .nav-doodle { transform: rotate(-6deg); }
+.sidebar a { padding: 5px 16px 5px 8px; }
