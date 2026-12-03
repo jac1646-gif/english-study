@@ -8,6 +8,7 @@ import { dueMistakes } from '../lib/srs'
 import { graduationStatus, routineFor, STAGE_NAME } from '../lib/stage'
 import { wordsIntroducedToday } from '../lib/words'
 import { Reveal } from '../components/Reveal'
+import { ScrollWaves } from '../components/ScrollWaves'
 
 export function HomePage() {
   const settings = useSettings()
@@ -97,6 +98,7 @@ export function HomePage() {
 
   return (
     <div className="page home">
+      <ScrollWaves />
       <div className="home-first">
       <section className="hero">
         <div className="hero-top">

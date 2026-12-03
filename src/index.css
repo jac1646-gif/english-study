@@ -630,3 +630,13 @@ body { background-color: #fff; }
 /* 홈: 첫 화면에는 배너 + 박스 3개만, 아래 카드는 스크롤하면 등장 */
 .page.home { padding-top: 15px; }
 .home-first { display: flex; flex-direction: column; gap: 20px; min-height: calc(100vh - var(--home-top, 86px)); }
+
+/* 홈: 화면 하단에 고정된 파란 물결 (스크롤할 때만 출렁) */
+.scroll-waves {
+  position: fixed; bottom: 0; left: 236px; right: 0; height: 110px; z-index: 0; pointer-events: none;
+  transition: left .25s ease;
+}
+.layout.collapsed .scroll-waves { left: 0; }
+.scroll-waves svg { display: block; overflow: hidden; }
+.page.home > :not(.scroll-waves) { position: relative; z-index: 1; }
+@media (max-width: 760px) { .scroll-waves { left: 0; height: 70px; } }
