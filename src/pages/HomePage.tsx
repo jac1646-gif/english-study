@@ -96,7 +96,8 @@ export function HomePage() {
   const next = steps.find((s) => s.ready && !status(s.key).done)
 
   return (
-    <div className="page">
+    <div className="page home">
+      <div className="home-first">
       <section className="hero">
         <div className="hero-top">
           <span className="pill yellow">{formatKoDate(t)}</span>
@@ -146,6 +147,7 @@ export function HomePage() {
             달력 보기 →
           </a>
         </div>
+      </div>
       </div>
 
       <Reveal as="section" range={0.35} className="card window">

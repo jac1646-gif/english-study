@@ -626,3 +626,7 @@ body { background-color: #fff; }
 
 /* ───────── 홈: 스크롤 위치에 맞춰 나타나기 (값은 Reveal이 직접 넣는다) ───────── */
 .reveal { will-change: opacity, transform; }
+
+/* 홈: 첫 화면에는 배너 + 박스 3개만, 아래 카드는 스크롤하면 등장 */
+.page.home { padding-top: 15px; }
+.home-first { display: flex; flex-direction: column; gap: 20px; min-height: calc(100vh - var(--home-top, 86px)); }
