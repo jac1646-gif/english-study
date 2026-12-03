@@ -23,6 +23,8 @@ export async function todaysNewWordBatch(): Promise<Word[]> {
   if (need === 0) return started
   const fresh = (await db.words.where('status').equals('new').sortBy('createdAt'))
     .filter((w) => w.stage <= s.stage)
+    // 지금 단계 단어를 먼저 (중급으로 바로 넘어오면 남은 기초 단어보다 중급 단어가 먼저 나온다)
+    .sort((a, b) => (b.stage === s.stage ? 1 : 0) - (a.stage === s.stage ? 1 : 0))
     .slice(0, need)
   return [...started, ...fresh]
 }

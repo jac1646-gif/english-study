@@ -3,7 +3,7 @@ import { db } from '../db/db'
 import { go } from '../App'
 import { formatKoDate, formatMinutes, today } from '../lib/date'
 import { ATTEND_MIN_SEC, computeStreak, isAttended } from '../lib/log'
-import { useSettings } from '../lib/settings'
+import { setSetting, useSettings } from '../lib/settings'
 import { dueMistakes } from '../lib/srs'
 import { graduationStatus, routineFor, STAGE_NAME } from '../lib/stage'
 import { wordsIntroducedToday } from '../lib/words'
@@ -30,6 +30,19 @@ export function HomePage() {
   const studySec = day?.studySec ?? 0
   const attended = isAttended(day)
   const steps = routineFor(settings.stage)
+
+  async function jumpToIntermediate() {
+    const ok = confirm(
+      '정말 토플 중급 단계로 넘어갈까요?\n\n' +
+        '· 새 단어가 중급 학술 어휘로 바뀌어요.\n' +
+        '· AI가 만드는 문제와 첨삭도 중급 수준이 돼요.\n' +
+        '· 지금까지의 기록과 복습은 그대로 남아요.\n\n' +
+        '설정 화면에서 언제든 기초로 돌아갈 수 있어요.',
+    )
+    if (!ok) return
+    await setSetting('stage', 2)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
 
   const reviewDone = day?.reviewDone === 1
   const wordsDone = learnedToday.length >= settings.dailyNewWords && (testsToday ?? 0) > 0
@@ -183,7 +196,14 @@ export function HomePage() {
 
       {grad && grad.length > 0 && (
         <Reveal as="section" range={0.35} className="card window green">
-          <h2>{STAGE_NAME[settings.stage]} 단계 졸업 조건</h2>
+          <div className="grad-head">
+            <h2>{STAGE_NAME[settings.stage]} 단계 졸업 조건</h2>
+            {settings.stage === 1 && (
+              <button className="btn skip-stage" onClick={jumpToIntermediate}>
+                중급으로 바로 넘어가기 →
+              </button>
+            )}
+          </div>
           <p className="muted small">
             기간은 상관없어요. 조건을 모두 채우면 다음 단계로 가자고 알려 드릴게요.
           </p>

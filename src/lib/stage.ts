@@ -60,45 +60,47 @@ export async function recentWordAccuracy(): Promise<{ rate: number | null; total
 }
 
 export async function graduationStatus(stage: Stage): Promise<GradCondition[]> {
-  if (stage !== 1) return []
+  if (stage !== 1 && stage !== 2) return []
+  // 중급은 같은 항목을 조금 더 높은 목표로
+  const T = stage === 1 ? [0.8, 0.85, 0.8, 0.75, 0.8] : [0.8, 0.88, 0.85, 0.8, 0.85]
   const acc = await recentWordAccuracy()
   const recent = await db.sessions.where('date').aboveOrEqual(addDays(today(), -13)).toArray()
   const dict = dictationRateFrom(recent)
   const sent = sentenceRateFrom(recent)
   const rep = repeatRateFrom(recent)
-  const stageWords = await db.words.where('stage').equals(1).count()
+  const stageWords = await db.words.where('stage').equals(stage).count()
   const known = (await db.words.where('status').equals('known').toArray()).filter(
-    (w) => w.stage === 1,
+    (w) => w.stage === stage,
   ).length
   return [
     {
-      label: '토플 기초 어휘 익히기',
+      label: `${STAGE_NAME[stage]} 어휘 익히기`,
       current: stageWords ? known / stageWords : 0,
-      target: 0.8,
+      target: T[0],
       note: `${known} / ${stageWords}개`,
     },
     {
       label: '단어 정답률 (최근 14일)',
       current: acc.rate,
-      target: 0.85,
+      target: T[1],
       note: acc.rate == null ? `문제 ${acc.total}/30개 풀면 계산돼요` : undefined,
     },
     {
       label: '리스닝 받아쓰기 정확도 (최근 14일)',
       current: dict.rate,
-      target: 0.8,
+      target: T[2],
       note: dict.rate == null ? `${dict.total}/300단어 들으면 계산돼요` : undefined,
     },
     {
       label: '따라 말하기 정확도 (최근 14일)',
       current: rep.rate,
-      target: 0.75,
+      target: T[3],
       note: rep.rate == null ? `${rep.total}/200단어 말하면 계산돼요` : undefined,
     },
     {
       label: '문장 만들기 정답률 (최근 14일)',
       current: sent.rate,
-      target: 0.8,
+      target: T[4],
       note: sent.rate == null ? `${sent.total}/20문제 풀면 계산돼요` : undefined,
     },
   ]

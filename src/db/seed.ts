@@ -1,4 +1,5 @@
 import { parseCoreWords } from '../data/coreWords'
+import { INTERMEDIATE_WORDS } from '../data/intermediateWords'
 import { DICTATION, RESPONSES } from '../data/listening'
 import { SENTENCES } from '../data/writing'
 import { db } from './db'
@@ -124,5 +125,41 @@ export async function seedWritingIfNeeded(): Promise<void> {
       SENTENCES.map((x, i) => ({ ...x, source: 'core' as const, seen: 0, correct: 0, createdAt: now + i })),
     )
     await db.settings.put({ key: 'writingSeed', value: WRITING_SEED_VERSION })
+  })
+}
+
+const INTERMEDIATE_SEED_VERSION = 1
+
+/** 중급 단계 단어를 한 번만 넣는다 (중급이 되기 전엔 새 단어 학습에 안 나온다) */
+export async function seedIntermediateIfNeeded(): Promise<void> {
+  const v = ((await db.settings.get('intermediateSeed'))?.value as number | undefined) ?? 0
+  if (v >= INTERMEDIATE_SEED_VERSION) return
+  const list = INTERMEDIATE_WORDS
+  const topics = [...new Set(list.map((w) => w.topic))]
+  const idxInTopic = new Map<string, number>()
+  const now = Date.now()
+  await db.transaction('rw', db.words, db.settings, async () => {
+    const have = new Set((await db.words.toArray()).map((w) => w.word.toLowerCase()))
+    const rows = list
+      .filter((w) => !have.has(w.word.toLowerCase()))
+      .map((w) => {
+        const k = idxInTopic.get(w.topic) ?? 0
+        idxInTopic.set(w.topic, k + 1)
+        return {
+          word: w.word,
+          meaning: w.meaning,
+          pos: w.pos,
+          topic: w.topic,
+          synonyms: w.synonyms,
+          stage: 2 as const,
+          source: 'core' as const,
+          status: 'new' as const,
+          correct: 0,
+          wrong: 0,
+          createdAt: now + k * 100 + topics.indexOf(w.topic),
+        }
+      })
+    await db.words.bulkAdd(rows)
+    await db.settings.put({ key: 'intermediateSeed', value: INTERMEDIATE_SEED_VERSION })
   })
 }

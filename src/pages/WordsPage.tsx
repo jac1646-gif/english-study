@@ -21,9 +21,14 @@ async function deleteWords(ids: number[]) {
 }
 
 export function WordsPage() {
-  const words = useLiveQuery(() => db.words.orderBy('createdAt').toArray())
-  const mistakes = useLiveQuery(() => db.mistakes.where('kind').equals('word').toArray())
   const settings = useSettings()
+  const myStage = settings?.stage ?? 1
+  // 아직 올라가지 않은 단계의 단어는 단어장에 보이지 않게
+  const words = useLiveQuery(
+    () => db.words.orderBy('createdAt').filter((w) => w.stage <= myStage).toArray(),
+    [myStage],
+  )
+  const mistakes = useLiveQuery(() => db.mistakes.where('kind').equals('word').toArray())
   const [q, setQ] = useState('')
   const [status, setStatus] = useState<WordStatus | 'all'>('all')
   const [topic, setTopic] = useState('all')

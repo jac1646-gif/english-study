@@ -105,9 +105,25 @@ export function SettingsPage() {
       <section className="card form window">
         <h2>학습</h2>
         <label>지금 단계</label>
-        <div className="muted">
-          {STAGE_NAME[s.stage]} 단계 (졸업 조건을 채우면 다음 단계로 올라가요)
+        <div className="seg">
+          {([1, 2] as const).map((n) => (
+            <button
+              key={n}
+              className={s.stage === n ? 'on' : ''}
+              onClick={() =>
+                s.stage !== n &&
+                confirm(`${STAGE_NAME[n]} 단계로 바꿀까요? 지금까지의 기록은 그대로 남아요.`) &&
+                setSetting('stage', n)
+              }
+            >
+              {STAGE_NAME[n]}
+            </button>
+          ))}
         </div>
+        <p className="muted small">
+          보통은 졸업 조건을 채우면 다음 단계로 올라가요. 중급은 새 단어가 학술 어휘로 바뀌고, AI 문제·첨삭도
+          중급 수준이 돼요.
+        </p>
         <label>하루 새 단어 수</label>
         <div className="seg">
           {[10, 20, 30, 50].map((n) => (

@@ -662,3 +662,8 @@ tr.selected td { background: #fff6cf; }
 .drive-dot.error { background: #ff6b6b; }
 @keyframes drive-pulse { to { opacity: .35; } }
 .drive-card .row { flex-wrap: wrap; }
+
+/* 졸업 조건 제목 옆 '중급으로 바로 넘어가기' */
+.grad-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.grad-head h2 { margin: 0; }
+.skip-stage { font-size: 14px; padding: 8px 16px; }

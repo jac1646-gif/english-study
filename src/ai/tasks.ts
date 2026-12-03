@@ -1,9 +1,20 @@
 import { db, type Word } from '../db/db'
-import { getProvider } from '../lib/settings'
+import { getProvider, getSettings } from '../lib/settings'
 import { generateJson } from './provider'
 
 const SYSTEM =
   '너는 한국인 영어 초보 학습자를 돕는 친절한 영어 선생님이야. 설명은 항상 한국어로 해.'
+
+/** 지금 단계에 맞는 수준 설명 (AI 문제·첨삭 난이도) */
+async function level(): Promise<{ name: string; stage: number }> {
+  const st = (await getSettings()).stage
+  if (st >= 2)
+    return {
+      stage: st,
+      name: '토플 중급반(CEFR B1~B2: 학술 어휘, 관계절·분사구문·접속사가 들어간 복문을 다루는 수준)',
+    }
+  return { stage: 1, name: '토플 기초반' }
+}
 
 interface ExampleOut {
   word: string
@@ -19,11 +30,12 @@ export async function generateExamples(words: Word[]): Promise<number> {
   if (words.length === 0) return 0
   const p = await getProvider()
   const list = words.map((w) => `- ${w.word} (${w.meaning})`).join('\n')
+  const L = await level()
   const out = await generateJson<{ items: ExampleOut[] }>(
     p,
-    `다음 영어 단어마다 초보자용 쉬운 영어 예문을 하나씩 만들어 줘.
+    `다음 영어 단어마다 ${L.stage >= 2 ? '토플 중급 수준의' : '초보자용 쉬운'} 영어 예문을 하나씩 만들어 줘.
 규칙:
-- 예문은 6~12단어, 쉬운 단어만 사용, 일상생활이나 학교생활 상황.
+${L.stage >= 2 ? '- 예문은 10~18단어, 대학 강의·학술 내용이나 캠퍼스 생활 상황, 복문도 괜찮아.' : '- 예문은 6~12단어, 쉬운 단어만 사용, 일상생활이나 학교생활 상황.'}
 - 예문 안에 해당 단어를 반드시 **그대로의 철자**로 한 번 넣어 (변형 금지: 복수형, 과거형, -ing 금지).
 - 한국어 해석을 함께 줘.
 단어 목록:
@@ -58,6 +70,7 @@ JSON 형식: {"meaning":"...","pos":"..."}`,
 /** AI로 새 리스닝 문제 만들기 (토플 기초반 수준). 만든 개수를 돌려준다 */
 export async function generateListening(type: 'dictation' | 'response', n = 10): Promise<number> {
   const p = await getProvider()
+  const L = await level()
   const have = await db.listening.where('type').equals(type).toArray()
   const avoid = have
     .slice(-30)
@@ -67,9 +80,9 @@ export async function generateListening(type: 'dictation' | 'response', n = 10):
   if (type === 'dictation') {
     const out = await generateJson<{ items: { text: string; ko: string; topic: string }[] }>(
       p,
-      `토플 기초반 학생을 위한 영어 받아쓰기 문장 ${n}개를 만들어 줘.
+      `${L.name} 학생을 위한 영어 받아쓰기 문장 ${n}개를 만들어 줘.
 규칙:
-- 8~14단어, 캠퍼스 생활·일상·쉬운 학술 내용(생물, 역사, 지구과학 등)을 섞어서.
+- ${L.stage >= 2 ? '12~20단어, 강의에서 나올 만한 복문 포함' : '8~14단어'}, 캠퍼스 생활·일상·쉬운 학술 내용(생물, 역사, 지구과학 등)을 섞어서.
 - 자연스러운 미국 대학 생활 표현, 숫자는 단어로 (예: fifteen).
 - 너무 쉬운 문장(I like apples)은 피하고 토플 리스닝에 나올 만한 문장으로.
 - topic은 "캠퍼스", "일상", "학술" 중 하나. ko는 자연스러운 한국어 해석.
@@ -98,7 +111,7 @@ JSON 형식: {"items":[{"text":"...","ko":"...","topic":"..."}]}`,
     items: { prompt: string; ko: string; answer: string; wrong: string[]; why: string }[]
   }>(
     p,
-    `새 토플 "Listen and Choose a Response" 유형 문제 ${n}개를 만들어 줘. 토플 기초반 수준.
+    `새 토플 "Listen and Choose a Response" 유형 문제 ${n}개를 만들어 줘. ${L.name} 수준.
 규칙:
 - prompt: 캠퍼스·일상에서 누군가 하는 짧은 말이나 질문 (6~14단어).
 - answer: 가장 자연스러운 응답 한 문장.
@@ -179,9 +192,10 @@ export async function correctWriting(
 상황: ${task.situation}
 꼭 들어가야 할 내용: ${task.points.join(' / ')}`
       : `과제: 영어 일기 / 짧은 글. 주제: ${task.topic}`
+  const L = await level()
   const out = await generateJson<WritingFeedback>(
     p,
-    `토플 기초반 학생이 쓴 영어 글을 첨삭해 줘.
+    `${L.name} 학생이 쓴 영어 글을 첨삭해 줘.
 ${taskDesc}
 
 학생 글:
@@ -213,6 +227,7 @@ JSON 형식: {"score":3,"summary":"...","corrected":"...","corrections":[{"origi
 /** AI로 문장 만들기 문제 추가 */
 export async function generateSentences(n = 10): Promise<number> {
   const p = await getProvider()
+  const L = await level()
   const have = await db.sentences.toArray()
   const avoid = have
     .slice(-30)
@@ -220,7 +235,7 @@ export async function generateSentences(n = 10): Promise<number> {
     .join('\n')
   const out = await generateJson<{ items: { context: string; answer: string; ko: string; extra: string }[] }>(
     p,
-    `새 토플 "Build a Sentence" 유형 문제 ${n}개를 만들어 줘. 토플 기초반 수준.
+    `새 토플 "Build a Sentence" 유형 문제 ${n}개를 만들어 줘. ${L.name} 수준.
 규칙:
 - context: 캠퍼스·일상에서 누군가 묻는 짧은 질문이나 말.
 - answer: 그 말에 대한 자연스러운 대답 한 문장, 6~10단어. 단어 순서가 하나로 정해지는 문장 (어순 연습용: 조동사, 시제, 전치사구, 비교급, 현재완료 등).
@@ -273,9 +288,10 @@ export async function gradeInterview(
   const list = qa
     .map((x, i) => `Q${i + 1}. ${x.question}\nA${i + 1}. ${x.said.trim() || '(대답 없음)'}`)
     .join('\n\n')
+  const L = await level()
   const out = await generateJson<InterviewFeedback>(
     p,
-    `토플 기초반 학생이 새 토플 스피킹 "Take an Interview" 유형을 연습했어. 주제: ${topic}
+    `${L.name} 학생이 새 토플 스피킹 "Take an Interview" 유형을 연습했어. 주제: ${topic}
 학생의 대답은 **음성 인식으로 받아 적은 글**이라 문장부호·대문자가 없고, 인식 실수가 조금 있을 수 있어. 문장부호·대문자는 지적하지 말고, 인식 실수로 보이는 건 너그럽게 봐 줘.
 
 ${list}
