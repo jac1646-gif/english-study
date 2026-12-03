@@ -33,7 +33,7 @@ export interface Word {
 }
 
 /** 오답 종류. 이후 단계 기능도 같은 테이블을 사용한다. */
-export type MistakeKind = 'word' | 'dictation' | 'response' | 'conversation' | 'writing'
+export type MistakeKind = 'word' | 'dictation' | 'response' | 'sentence' | 'conversation' | 'writing'
 
 /** 단어 오답의 테스트 유형 */
 export type TestType = 'en2ko' | 'ko2en' | 'listen' | 'blank' | 'synonym'
@@ -72,6 +72,7 @@ export type Activity =
   | 'test'
   | 'dictation'
   | 'listening'
+  | 'sentence'
   | 'conversation'
   | 'writing'
 
@@ -117,6 +118,23 @@ export interface ListenItem {
   createdAt: number
 }
 
+/** 문장 만들기 문제 (Build a Sentence) */
+export interface SentenceItem {
+  id?: number
+  /** 상대방이 한 말 */
+  context: string
+  /** 완성할 대답 문장 */
+  answer: string
+  ko: string
+  /** 헷갈리게 섞는 필요 없는 단어 */
+  extra?: string
+  source: 'core' | 'ai'
+  seen: number
+  correct: number
+  lastSeenAt?: number
+  createdAt: number
+}
+
 export interface Setting {
   key: string
   value: unknown
@@ -129,6 +147,7 @@ export const db = new Dexie('english-study') as Dexie & {
   days: EntityTable<Day, 'date'>
   settings: EntityTable<Setting, 'key'>
   listening: EntityTable<ListenItem, 'id'>
+  sentences: EntityTable<SentenceItem, 'id'>
 }
 
 db.version(1).stores({
@@ -142,4 +161,9 @@ db.version(1).stores({
 // v2: 리스닝 문제 테이블 추가 (기존 데이터는 그대로)
 db.version(2).stores({
   listening: '++id, type, seen, createdAt',
+})
+
+// v3: 문장 만들기 문제 테이블 추가
+db.version(3).stores({
+  sentences: '++id, seen, createdAt',
 })

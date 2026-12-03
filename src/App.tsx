@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { seedIfNeeded, seedListeningIfNeeded } from './db/seed'
+import { seedIfNeeded, seedListeningIfNeeded, seedWritingIfNeeded } from './db/seed'
 import { NavIcon, type NavIconName } from './components/NavIcon'
 import { HomePage } from './pages/HomePage'
 import { LearnPage } from './pages/LearnPage'
 import { TestPage } from './pages/TestPage'
 import { ListeningPage } from './pages/ListeningPage'
+import { WritingPage } from './pages/WritingPage'
 import { ReviewPage } from './pages/ReviewPage'
 import { WordsPage } from './pages/WordsPage'
 import { RecordsPage } from './pages/RecordsPage'
@@ -15,6 +16,7 @@ export type Route =
   | 'learn'
   | 'test'
   | 'listening'
+  | 'writing'
   | 'review'
   | 'mistakes'
   | 'words'
@@ -27,6 +29,7 @@ const NAV: { route: Route; label: string; icon: NavIconName }[] = [
   { route: 'learn', label: '새 단어', icon: 'learn' },
   { route: 'test', label: '단어 테스트', icon: 'test' },
   { route: 'listening', label: '리스닝', icon: 'listening' },
+  { route: 'writing', label: '라이팅', icon: 'writing' },
   { route: 'words', label: '단어장', icon: 'words' },
   { route: 'mistakes', label: '오답 노트', icon: 'mistakes' },
   { route: 'records', label: '출석·학습 기록', icon: 'records' },
@@ -68,6 +71,7 @@ export default function App() {
   useEffect(() => {
     seedIfNeeded()
       .then(seedListeningIfNeeded)
+      .then(seedWritingIfNeeded)
       .then(() => setReady(true))
     const h = () => setLoc(readHash())
     window.addEventListener('hashchange', h)
@@ -93,6 +97,9 @@ export default function App() {
       break
     case 'listening':
       page = <ListeningPage key={key} initialTab={loc.query.get('tab') ?? undefined} />
+      break
+    case 'writing':
+      page = <WritingPage key={key} initialTab={loc.query.get('tab') ?? undefined} />
       break
     case 'review':
       page = <ReviewPage key={key} mode="review" />
@@ -138,7 +145,7 @@ export default function App() {
           </a>
         ))}
         <div className="nav-soon muted small">
-          곧 추가: 스피킹 · 라이팅 (새 토플 유형)
+          곧 추가: 스피킹 (듣고 따라 말하기 · AI 인터뷰)
         </div>
       </nav>
       {collapsed && (

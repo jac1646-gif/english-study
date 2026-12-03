@@ -17,8 +17,9 @@ const ACT_LABEL: Record<Activity, string> = {
   test: '📝 단어 테스트',
   dictation: '🎧 받아쓰기',
   listening: '💬 응답 고르기',
+  sentence: '🧩 문장 만들기',
   conversation: '🗣️ AI 회화',
-  writing: '✍️ 작문',
+  writing: '✉️ 이메일·일기 첨삭',
 }
 
 export function RecordsPage() {

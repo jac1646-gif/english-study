@@ -1,0 +1,451 @@
+import { useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db, type SentenceItem } from '../db/db'
+import { go } from '../App'
+import { correctWriting, generateSentences, type WritingFeedback } from '../ai/tasks'
+import { BuildSentenceCard } from '../components/BuildSentenceCard'
+import { DIARY_PROMPTS, EMAIL_PROMPTS } from '../data/writing'
+import { addDays, formatKoDate, today } from '../lib/date'
+import { logSession } from '../lib/log'
+import { useSettings } from '../lib/settings'
+import { recordMistake } from '../lib/srs'
+import { useStudyTimer } from '../lib/useStudyTimer'
+import { markSentence, pickSentences, sentenceRateFrom } from '../lib/writing'
+
+type Tab = 'build' | 'compose'
+const BUILD_COUNT = 10
+
+export function WritingPage({ initialTab }: { initialTab?: string }) {
+  const [tab, setTab] = useState<Tab>(initialTab === 'compose' ? 'compose' : 'build')
+  const [run, setRun] = useState<SentenceItem[] | null>(null)
+
+  if (run)
+    return (
+      <BuildSession
+        key={run.map((r) => r.id).join(',')}
+        items={run}
+        onExit={() => setRun(null)}
+        onAgain={async () => setRun(await pickSentences(BUILD_COUNT))}
+      />
+    )
+
+  return (
+    <div className="page">
+      <header className="page-head">
+        <h1>라이팅</h1>
+        <span className="muted">새 토플 유형 연습</span>
+      </header>
+      <div className="seg">
+        <button className={tab === 'build' ? 'on' : ''} onClick={() => setTab('build')}>
+          🧩 문장 만들기
+        </button>
+        <button className={tab === 'compose' ? 'on' : ''} onClick={() => setTab('compose')}>
+          ✉️ 이메일·일기 첨삭
+        </button>
+      </div>
+      {tab === 'build' ? (
+        <BuildStart onStart={async () => setRun(await pickSentences(BUILD_COUNT))} />
+      ) : (
+        <Compose />
+      )}
+    </div>
+  )
+}
+
+/* ───────── 문장 만들기 ───────── */
+
+function BuildStart({ onStart }: { onStart: () => void }) {
+  const settings = useSettings()
+  const items = useLiveQuery(() => db.sentences.toArray())
+  const t = today()
+  const recent = useLiveQuery(() => db.sessions.where('date').aboveOrEqual(addDays(t, -13)).toArray(), [t])
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  if (!items || !recent || !settings) return null
+  const fresh = items.filter((i) => i.seen === 0).length
+  const rate = sentenceRateFrom(recent)
+  const todayDone = recent.filter((s) => s.date === t && s.activity === 'sentence').length
+
+  async function makeMore() {
+    setBusy(true)
+    setMsg(null)
+    try {
+      setMsg(`새 문제 ${await generateSentences(10)}개를 만들었어요.`)
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="card window green">
+      <h2>문장 만들기 (Build a Sentence)</h2>
+      <p>
+        새 토플 라이팅 첫 유형이에요. 상대방의 말을 보고, 섞여 있는 단어 카드를 순서대로 눌러 알맞은 대답
+        문장을 만들어요. <b>영어 어순</b>(주어 → 동사 → 나머지)과 조동사·시제·전치사 감각을 기르는 연습이에요.
+      </p>
+      <div className="chips">
+        <span className="chip">
+          한 번에 <b>{BUILD_COUNT}문제</b>
+        </span>
+        <span className="chip">
+          전체 <b>{items.length}개</b> · 안 푼 문제 <b>{fresh}개</b>
+        </span>
+        <span className="chip">
+          최근 14일 정답률{' '}
+          <b>{rate.rate == null ? `${rate.total}/20문제 푸는 중` : `${Math.round(rate.rate * 100)}%`}</b>
+        </span>
+        {todayDone > 0 && <span className="chip">오늘 {todayDone}회 완료 ✅</span>}
+      </div>
+      <div className="row">
+        <button className="btn big" onClick={onStart} disabled={items.length === 0}>
+          문장 만들기 시작 →
+        </button>
+        {settings.geminiKey ? (
+          <button className="btn ghost" onClick={makeMore} disabled={busy}>
+            {busy ? 'AI가 만드는 중…' : '🤖 AI로 새 문제 10개 만들기'}
+          </button>
+        ) : (
+          <span className="muted small">설정에서 Gemini 키를 넣으면 AI로 새 문제를 계속 만들 수 있어요.</span>
+        )}
+      </div>
+      {msg && <p className="small">{msg}</p>}
+    </section>
+  )
+}
+
+function BuildSession({
+  items,
+  onExit,
+  onAgain,
+}: {
+  items: SentenceItem[]
+  onExit: () => void
+  onAgain: () => void
+}) {
+  const [idx, setIdx] = useState(0)
+  const [right, setRight] = useState(0)
+  const [startedAt] = useState(Date.now())
+  const done = idx >= items.length
+  const timer = useStudyTimer(!done)
+
+  async function next(ok: boolean, user: string) {
+    const it = items[idx]
+    await markSentence(it, ok)
+    if (!ok)
+      await recordMistake({
+        kind: 'sentence',
+        refId: it.id,
+        prompt: it.context,
+        answer: it.answer,
+        userAnswer: user,
+        note: it.ko,
+        category: '어순',
+      })
+    const r = right + (ok ? 1 : 0)
+    setRight(r)
+    if (idx + 1 >= items.length)
+      await logSession({
+        activity: 'sentence',
+        startedAt,
+        durationSec: timer.current,
+        correct: r,
+        total: items.length,
+        summary: `문장 만들기 ${items.length}문제`,
+      })
+    setIdx(idx + 1)
+  }
+
+  if (done)
+    return (
+      <div className="page">
+        <h1>문장 만들기 완료! 🧩</h1>
+        <div className="card window green">
+          <div className="score">
+            {right} / {items.length}
+          </div>
+          <p className="muted">
+            {right < items.length ? '틀린 문장은 오답 노트에 들어갔고 내일 복습에 나와요.' : '전부 맞혔어요! 👏'}
+          </p>
+          <div className="row">
+            <button className="btn big" onClick={() => go('writing', { tab: 'compose' })}>
+              이메일·일기 쓰기로 →
+            </button>
+            <button className="btn ghost" onClick={onAgain}>
+              한 번 더
+            </button>
+            <button className="btn ghost" onClick={() => go('home')}>
+              오늘의 루틴
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+
+  return (
+    <div className="page">
+      <header className="page-head">
+        <h1>라이팅 · 문장 만들기</h1>
+        <button className="btn ghost" onClick={onExit}>
+          그만하기
+        </button>
+      </header>
+      <div className="bar thin">
+        <div style={{ width: `${(idx / items.length) * 100}%` }} />
+      </div>
+      <BuildSentenceCard key={items[idx].id} item={items[idx]} index={idx} total={items.length} onDone={next} />
+    </div>
+  )
+}
+
+/* ───────── 이메일·일기 첨삭 ───────── */
+
+type ComposeKind = 'email' | 'diary'
+
+interface WritingPayload {
+  kind: ComposeKind
+  title: string
+  text: string
+  feedback: WritingFeedback
+}
+
+function countWords(s: string) {
+  return s.trim() ? s.trim().split(/\s+/).length : 0
+}
+
+function Compose() {
+  const settings = useSettings()
+  const [kind, setKind] = useState<ComposeKind>('email')
+  const [ei, setEi] = useState(() => Math.floor(Math.random() * EMAIL_PROMPTS.length))
+  const [di, setDi] = useState(() => Math.floor(Math.random() * DIARY_PROMPTS.length))
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const [fb, setFb] = useState<WritingFeedback | null>(null)
+  const [startedAt, setStartedAt] = useState(Date.now())
+  const timer = useStudyTimer(!fb)
+  const past = useLiveQuery(() =>
+    db.sessions.where('activity').equals('writing').reverse().sortBy('startedAt'),
+  )
+
+  const email = EMAIL_PROMPTS[ei]
+  const diary = DIARY_PROMPTS[di]
+  const words = countWords(text)
+  const minWords = kind === 'email' ? 40 : 25
+
+  function reset() {
+    setText('')
+    setFb(null)
+    setErr(null)
+    setStartedAt(Date.now())
+  }
+
+  async function submit() {
+    setBusy(true)
+    setErr(null)
+    try {
+      const f = await correctWriting(
+        text,
+        kind === 'email'
+          ? { kind: 'email', situation: email.situation, points: email.points }
+          : { kind: 'diary', topic: diary },
+      )
+      setFb(f)
+      for (const c of f.corrections)
+        await recordMistake({
+          kind: 'writing',
+          prompt: c.original,
+          answer: c.fixed,
+          note: c.why,
+          category: c.category || '기타',
+        })
+      const payload: WritingPayload = { kind, title: kind === 'email' ? email.title : diary, text, feedback: f }
+      await logSession({
+        activity: 'writing',
+        startedAt,
+        durationSec: timer.current,
+        correct: f.score,
+        total: 5,
+        summary: `${kind === 'email' ? '이메일' : '일기'} ${words}단어 · 고칠 곳 ${f.corrections.length}개`,
+        payload,
+      })
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!settings) return null
+
+  return (
+    <>
+      <section className="card window orange">
+        <h2>{kind === 'email' ? '이메일 쓰기 (Write an Email)' : '영어 일기'}</h2>
+        <div className="seg small-seg">
+          <button className={kind === 'email' ? 'on' : ''} onClick={() => !fb && setKind('email')} disabled={!!fb}>
+            ✉️ 이메일
+          </button>
+          <button className={kind === 'diary' ? 'on' : ''} onClick={() => !fb && setKind('diary')} disabled={!!fb}>
+            📔 일기
+          </button>
+        </div>
+
+        {kind === 'email' ? (
+          <div className="prompt-box">
+            <div className="row spread">
+              <b>{email.title}</b>
+              {!fb && (
+                <button className="btn ghost small-btn" onClick={() => setEi((ei + 1) % EMAIL_PROMPTS.length)}>
+                  다른 상황 ↻
+                </button>
+              )}
+            </div>
+            <div className="prompt-en">{email.situation}</div>
+            <div className="muted small">꼭 넣을 내용</div>
+            <ul className="points">
+              {email.points.map((p, i) => {
+                const st = fb?.points?.[i]
+                return (
+                  <li key={p}>
+                    {st ? (st.done ? '✅ ' : '❌ ') : '• '}
+                    {p}
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        ) : (
+          <div className="prompt-box">
+            <div className="row spread">
+              <b>{diary}</b>
+              {!fb && (
+                <button className="btn ghost small-btn" onClick={() => setDi((di + 1) % DIARY_PROMPTS.length)}>
+                  다른 주제 ↻
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        <textarea
+          rows={9}
+          value={text}
+          disabled={!!fb || busy}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={
+            kind === 'email'
+              ? 'Dear Professor Kim,\n\nI am writing to ...\n\nBest regards,\n(이름)'
+              : 'Today I ...'
+          }
+        />
+        <div className="row spread">
+          <span className={`small ${words >= minWords ? 'good-text' : 'muted'}`}>
+            {words}단어 {words < minWords && `· ${minWords}단어 이상 써 보세요`}
+          </span>
+          {!fb &&
+            (settings.geminiKey ? (
+              <button className="btn big" onClick={submit} disabled={busy || words < 5}>
+                {busy ? 'AI가 첨삭하는 중…' : 'AI 첨삭 받기 →'}
+              </button>
+            ) : (
+              <span className="muted small">
+                첨삭은 AI가 해요. <a href="#/settings">설정</a>에서 Gemini 키를 넣어 주세요.
+              </span>
+            ))}
+        </div>
+        {err && <p className="bad-text small">{err}</p>}
+      </section>
+
+      {fb && <FeedbackView fb={fb} onNew={reset} />}
+
+      {past && past.length > 0 && (
+        <section className="card">
+          <h2>지난 첨삭</h2>
+          <div className="past-list">
+            {past.slice(0, 10).map((s) => {
+              const p = s.payload as WritingPayload | undefined
+              if (!p?.feedback) return null
+              return (
+                <details key={s.id} className="past-item">
+                  <summary>
+                    <span className="muted small">{formatKoDate(s.date)}</span> <b>{p.title}</b>{' '}
+                    <span className="chip">
+                      {p.feedback.score}/5 · 고칠 곳 {p.feedback.corrections.length}개
+                    </span>
+                  </summary>
+                  <div className="past-body">
+                    <div className="muted small">내가 쓴 글</div>
+                    <pre className="essay">{p.text}</pre>
+                    <div className="muted small">고친 글</div>
+                    <pre className="essay good">{p.feedback.corrected}</pre>
+                  </div>
+                </details>
+              )
+            })}
+          </div>
+        </section>
+      )}
+    </>
+  )
+}
+
+function FeedbackView({ fb, onNew }: { fb: WritingFeedback; onNew: () => void }) {
+  return (
+    <section className="card window pink">
+      <div className="row spread">
+        <h2>첨삭 결과</h2>
+        <span className="stars" title={`${fb.score} / 5`}>
+          {'★'.repeat(fb.score)}
+          <span className="off">{'★'.repeat(5 - fb.score)}</span>
+          <span className="muted small"> {fb.score} / 5</span>
+        </span>
+      </div>
+      <p>{fb.summary}</p>
+
+      {fb.corrections.length > 0 ? (
+        <>
+          <h3>고칠 곳 {fb.corrections.length}개</h3>
+          <ol className="corrections">
+            {fb.corrections.map((c, i) => (
+              <li key={i}>
+                <span className="chip">{c.category}</span>
+                <div className="bad-text strike">{c.original}</div>
+                <div className="good-text">→ {c.fixed}</div>
+                <div className="muted small">{c.why}</div>
+              </li>
+            ))}
+          </ol>
+          <p className="muted small">고칠 곳은 오답 노트에 들어가서 복습 때 다시 고쳐 쓰게 돼요.</p>
+        </>
+      ) : (
+        <p className="good-text">틀린 문장이 없어요! 👏</p>
+      )}
+
+      <h3>고친 글</h3>
+      <pre className="essay good">{fb.corrected}</pre>
+
+      {fb.better.length > 0 && (
+        <>
+          <h3>써 보면 좋은 표현</h3>
+          <ul className="better">
+            {fb.better.map((b, i) => (
+              <li key={i}>
+                <b>{b.expression}</b> <span className="muted">— {b.ko}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <div className="row">
+        <button className="btn big" onClick={() => go('home')}>
+          오늘의 루틴으로 →
+        </button>
+        <button className="btn ghost" onClick={onNew}>
+          새 글 쓰기
+        </button>
+      </div>
+    </section>
+  )
+}

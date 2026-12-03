@@ -55,6 +55,15 @@ export function HomePage() {
       if (r) return { text: '응답 고르기 완료 · 받아쓰기 남음', done: false }
       return { text: '받아쓰기 10문장 + 응답 고르기 8문제', done: false }
     }
+    if (key === 'writing') {
+      const b = todaySessions!.some((s) => s.activity === 'sentence')
+      const w = todaySessions!.some((s) => s.activity === 'writing')
+      const needAi = !!settings!.geminiKey
+      if (b && (w || !needAi)) return { text: needAi ? '완료' : '완료 (첨삭은 Gemini 키가 있어야 해요)', done: true }
+      if (b) return { text: '문장 만들기 완료 · 이메일/일기 첨삭 남음', done: false }
+      if (w) return { text: '첨삭 완료 · 문장 만들기 남음', done: false }
+      return { text: needAi ? '문장 만들기 10문제 + 이메일/일기 한 편' : '문장 만들기 10문제', done: false }
+    }
     return { text: '준비 중 (다음 단계에서 추가)', done: false }
   }
 
@@ -66,6 +75,9 @@ export function HomePage() {
     } else if (key === 'dictation') {
       const d = todaySessions!.some((s) => s.activity === 'dictation')
       go('listening', d ? { tab: 'response' } : undefined)
+    } else if (key === 'writing') {
+      const b = todaySessions!.some((s) => s.activity === 'sentence')
+      go('writing', b ? { tab: 'compose' } : undefined)
     }
   }
 
@@ -148,8 +160,8 @@ export function HomePage() {
           })}
         </ol>
         <p className="muted small">
-          복습을 먼저 하고 새 학습을 하는 순서예요. 4, 5번(듣고 따라 말하기, 문장 만들기)은 곧
-          추가돼요. 그때까지는 1~3번을 충분히 해 주세요.
+          복습을 먼저 하고 새 학습을 하는 순서예요. 4번(듣고 따라 말하기 · AI 인터뷰)은
+          곧 추가돼요.
         </p>
       </section>
 

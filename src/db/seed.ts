@@ -1,5 +1,6 @@
 import { parseCoreWords } from '../data/coreWords'
 import { DICTATION, RESPONSES } from '../data/listening'
+import { SENTENCES } from '../data/writing'
 import { db } from './db'
 
 /**
@@ -108,5 +109,20 @@ export async function seedListeningIfNeeded(): Promise<void> {
       })),
     ])
     await db.settings.put({ key: 'listeningSeed', value: LISTENING_SEED_VERSION })
+  })
+}
+
+const WRITING_SEED_VERSION = 1
+
+/** 문장 만들기 기본 문제를 한 번만 넣는다 */
+export async function seedWritingIfNeeded(): Promise<void> {
+  const v = ((await db.settings.get('writingSeed'))?.value as number | undefined) ?? 0
+  if (v >= WRITING_SEED_VERSION) return
+  const now = Date.now()
+  await db.transaction('rw', db.sentences, db.settings, async () => {
+    await db.sentences.bulkAdd(
+      SENTENCES.map((x, i) => ({ ...x, source: 'core' as const, seen: 0, correct: 0, createdAt: now + i })),
+    )
+    await db.settings.put({ key: 'writingSeed', value: WRITING_SEED_VERSION })
   })
 }

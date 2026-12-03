@@ -309,6 +309,7 @@ function Session({
       </div>
       {tab === 'dictation' ? (
         <DictationCard
+          key={it.id}
           item={it}
           accent={accents[idx]}
           index={idx}
@@ -316,7 +317,7 @@ function Session({
           onDone={(ok, u, r) => next(ok, u, r)}
         />
       ) : (
-        <ResponseCard item={it} accent={accents[idx]} index={idx} total={items.length} onDone={next} />
+        <ResponseCard key={it.id} item={it} accent={accents[idx]} index={idx} total={items.length} onDone={next} />
       )}
     </div>
   )

@@ -127,3 +127,115 @@ JSON 형식: {"items":[{"prompt":"...","ko":"...","answer":"...","wrong":["...",
   await db.listening.bulkAdd(rows)
   return rows.length
 }
+
+export const WRITING_CATEGORIES = [
+  '관사',
+  '시제',
+  '주어-동사 일치',
+  '전치사',
+  '어순',
+  '단어 선택',
+  '철자',
+  '문장부호',
+  '단수·복수',
+  '기타',
+] as const
+
+export interface Correction {
+  original: string
+  fixed: string
+  why: string
+  category: string
+}
+
+export interface WritingFeedback {
+  /** 0~5 (토플 라이팅 채점 기준 느낌) */
+  score: number
+  summary: string
+  corrected: string
+  corrections: Correction[]
+  better: { expression: string; ko: string }[]
+  points?: { point: string; done: boolean }[]
+}
+
+/** 이메일·일기 첨삭 */
+export async function correctWriting(
+  text: string,
+  task: { kind: 'email'; situation: string; points: string[] } | { kind: 'diary'; topic: string },
+): Promise<WritingFeedback> {
+  const p = await getProvider()
+  const taskDesc =
+    task.kind === 'email'
+      ? `과제: 새 토플 "Write an Email" 유형.
+상황: ${task.situation}
+꼭 들어가야 할 내용: ${task.points.join(' / ')}`
+      : `과제: 영어 일기 / 짧은 글. 주제: ${task.topic}`
+  const out = await generateJson<WritingFeedback>(
+    p,
+    `토플 기초반 학생이 쓴 영어 글을 첨삭해 줘.
+${taskDesc}
+
+학생 글:
+"""
+${text}
+"""
+
+규칙:
+- corrections: 틀린 문장마다 하나씩. original은 학생 글의 문장을 **그대로 복사**, fixed는 최소한으로 고친 문장, why는 왜 틀렸는지 초보자가 이해할 수 있게 한국어 1~2문장.
+- category는 다음 중 하나: ${WRITING_CATEGORIES.join(', ')}.
+- 맞는 문장은 corrections에 넣지 마. 문법은 맞지만 어색하면 '단어 선택'으로 넣어.
+- corrected: 고친 전체 글 (학생의 내용과 수준은 유지).
+- better: 이 글에 쓰면 좋은 자연스러운 영어 표현 2~3개와 한국어 뜻.
+- score: 0~5 정수 (토플 라이팅 기준: 과제 수행, 문법, 어휘, 구성). summary: 한국어 총평 2~3문장, 잘한 점 먼저.
+${task.kind === 'email' ? '- points: 꼭 들어가야 할 내용 각각을 썼는지 {point, done}로.\n' : ''}
+JSON 형식: {"score":3,"summary":"...","corrected":"...","corrections":[{"original":"...","fixed":"...","why":"...","category":"..."}],"better":[{"expression":"...","ko":"..."}]${task.kind === 'email' ? ',"points":[{"point":"...","done":true}]' : ''}}`,
+    SYSTEM,
+  )
+  return {
+    score: Math.max(0, Math.min(5, Math.round(Number(out.score) || 0))),
+    summary: out.summary ?? '',
+    corrected: out.corrected ?? text,
+    corrections: (out.corrections ?? []).filter((c) => c.original && c.fixed && c.original.trim() !== c.fixed.trim()),
+    better: out.better ?? [],
+    points: out.points,
+  }
+}
+
+/** AI로 문장 만들기 문제 추가 */
+export async function generateSentences(n = 10): Promise<number> {
+  const p = await getProvider()
+  const have = await db.sentences.toArray()
+  const avoid = have
+    .slice(-30)
+    .map((x) => `- ${x.context}`)
+    .join('\n')
+  const out = await generateJson<{ items: { context: string; answer: string; ko: string; extra: string }[] }>(
+    p,
+    `새 토플 "Build a Sentence" 유형 문제 ${n}개를 만들어 줘. 토플 기초반 수준.
+규칙:
+- context: 캠퍼스·일상에서 누군가 묻는 짧은 질문이나 말.
+- answer: 그 말에 대한 자연스러운 대답 한 문장, 6~10단어. 단어 순서가 하나로 정해지는 문장 (어순 연습용: 조동사, 시제, 전치사구, 비교급, 현재완료 등).
+- extra: 헷갈리게 섞어 넣을 필요 없는 단어 하나 (answer 속 단어의 다른 형태나 비슷한 전치사 등). answer에 없는 단어여야 해.
+- ko: answer의 한국어 해석.
+아래와 겹치지 않게:
+${avoid}
+
+JSON 형식: {"items":[{"context":"...","answer":"...","ko":"...","extra":"..."}]}`,
+    SYSTEM,
+  )
+  const now = Date.now()
+  const rows = (out.items ?? [])
+    .filter((x) => x.context && x.answer && x.ko)
+    .map((x, i) => ({
+      context: x.context.trim(),
+      answer: x.answer.trim(),
+      ko: x.ko.trim(),
+      extra: x.answer.toLowerCase().split(/\s+/).includes((x.extra ?? '').toLowerCase()) ? undefined : x.extra?.trim(),
+      source: 'ai' as const,
+      seen: 0,
+      correct: 0,
+      createdAt: now + i,
+    }))
+  await db.sentences.bulkAdd(rows)
+  return rows.length
+}
