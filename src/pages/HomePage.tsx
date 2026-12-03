@@ -7,6 +7,7 @@ import { useSettings } from '../lib/settings'
 import { dueMistakes } from '../lib/srs'
 import { graduationStatus, routineFor, STAGE_NAME } from '../lib/stage'
 import { wordsIntroducedToday } from '../lib/words'
+import { Reveal } from '../components/Reveal'
 
 export function HomePage() {
   const settings = useSettings()
@@ -147,13 +148,13 @@ export function HomePage() {
         </div>
       </div>
 
-      <section className="card window">
+      <Reveal as="section" className="card window">
         <h2>오늘의 루틴</h2>
         <ol className="routine">
           {steps.map((s, i) => {
             const st = status(s.key)
             return (
-              <li key={s.key} className={`${st.done ? 'done' : ''} ${s.ready ? '' : 'soon'}`}>
+              <Reveal as="li" delay={120 + i * 90} key={s.key} className={`${st.done ? 'done' : ''} ${s.ready ? '' : 'soon'}`}>
                 <span className="r-num">{st.done ? '✓' : i + 1}</span>
                 <div className="r-body">
                   <div className="r-title">
@@ -166,7 +167,7 @@ export function HomePage() {
                     시작
                   </button>
                 )}
-              </li>
+              </Reveal>
             )
           })}
         </ol>
@@ -174,22 +175,22 @@ export function HomePage() {
           복습을 먼저 하고 새 학습을 하는 순서예요. 3~5번은 새 토플 유형(리스닝 · 스피킹 · 라이팅)
           연습이에요. AI 첨삭·인터뷰 평가는 설정에 Gemini 키가 있어야 해요.
         </p>
-      </section>
+      </Reveal>
 
       {grad && grad.length > 0 && (
-        <section className="card window green">
+        <Reveal as="section" className="card window green">
           <h2>{STAGE_NAME[settings.stage]} 단계 졸업 조건</h2>
           <p className="muted small">
             기간은 상관없어요. 조건을 모두 채우면 다음 단계로 가자고 알려 드릴게요.
           </p>
           <ul className="grad">
-            {grad.map((g) => {
+            {grad.map((g, gi) => {
               const pct = g.current == null ? null : Math.round(g.current * 100)
               const ok =
                 g.current != null &&
                 g.current >= g.target
               return (
-                <li key={g.label}>
+                <Reveal as="li" delay={120 + gi * 90} key={g.label}>
                   <div className="g-row">
                     <span>
                       {ok ? '✅ ' : ''}
@@ -206,11 +207,11 @@ export function HomePage() {
                     </div>
                   )}
                   {g.note && <div className="muted small">{g.note}</div>}
-                </li>
+                </Reveal>
               )
             })}
           </ul>
-        </section>
+        </Reveal>
       )}
     </div>
   )
