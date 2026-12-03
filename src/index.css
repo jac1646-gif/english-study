@@ -633,7 +633,7 @@ body { background-color: #fff; }
 
 /* 홈: 화면 하단에 고정된 파란 물결 (스크롤할 때만 출렁) */
 .scroll-waves {
-  position: fixed; bottom: 0; left: 236px; right: 0; height: 110px; z-index: 0; pointer-events: none;
+  position: fixed; bottom: 0; left: 236px; right: 0; height: 130px; z-index: 0; pointer-events: none;
   transition: left .25s ease;
 }
 .layout.collapsed .scroll-waves { left: 0; }

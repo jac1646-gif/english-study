@@ -9,13 +9,11 @@ function wavePath(width: number, period: number, amp: number, base: number, heig
   return d + ` V${height} H0 Z`
 }
 
-const LAYERS = [
-  { color: '#8fd8f7', opacity: 0.55, period: 260, amp: 16, base: 40, k: 1.0 },
-  { color: '#5e7dea', opacity: 0.45, period: 320, amp: 18, base: 58, k: -0.8 },
-  { color: '#3d3fd6', opacity: 0.55, period: 220, amp: 12, base: 78, k: 1.3 },
-]
-const H = 120
-const W = 3200
+/** 화면에 물결 4~5개가 보이도록: 보이는 폭 1000 안에 주기 220 */
+const LAYERS = [{ color: '#3d3fd6', opacity: 1, period: 220, amp: 30, base: 48, k: 1 }]
+const H = 140
+const PAD = 300 // 좌우로 출렁일 때 끝이 안 보이도록 여유
+const W = 1000 + PAD * 2
 
 /**
  * 화면 하단에 고정된 파란 물결.
@@ -36,11 +34,11 @@ export function ScrollWaves() {
       v += -x * 0.035
       v *= 0.93
       x += v
-      x = Math.max(-140, Math.min(140, x))
+      x = Math.max(-160, Math.min(160, x))
       refs.current.forEach((g, i) => {
         if (!g) return
         const L = LAYERS[i]
-        const dy = Math.min(10, Math.abs(v) * 0.6) * (i % 2 ? 1 : -1)
+        const dy = -Math.min(8, Math.abs(v) * 0.5) * (i % 2 ? -1 : 1)
         g.setAttribute('transform', `translate(${(x * L.k).toFixed(2)} ${dy.toFixed(2)})`)
       })
       if (Math.abs(x) > 0.05 || Math.abs(v) > 0.05) raf = requestAnimationFrame(frame)
@@ -67,7 +65,7 @@ export function ScrollWaves() {
 
   return (
     <div className="scroll-waves" aria-hidden="true">
-      <svg viewBox={`200 0 ${W - 400} ${H}`} preserveAspectRatio="none" width="100%" height="100%">
+      <svg viewBox={`${PAD} 0 1000 ${H}`} preserveAspectRatio="none" width="100%" height="100%">
         {LAYERS.map((L, i) => (
           <g key={i} ref={(el) => void (refs.current[i] = el)}>
             <path d={wavePath(W, L.period, L.amp, L.base, H)} fill={L.color} opacity={L.opacity} />
