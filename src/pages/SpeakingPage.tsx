@@ -10,7 +10,7 @@ import { logSession } from '../lib/log'
 import { shuffle } from '../lib/questions'
 import { useSettings } from '../lib/settings'
 import { hasUkVoice, speak, type Accent } from '../lib/speech'
-import { recordMistake } from '../lib/srs'
+import { MODEL_CATEGORY, recordMistake, saveModelAnswer } from '../lib/srs'
 import { listen, sttSupported } from '../lib/stt'
 import { useStudyTimer } from '../lib/useStudyTimer'
 import { repeatRateFrom } from '../lib/speakingRate'
@@ -568,6 +568,40 @@ function Interview({ topic, onExit }: { topic: InterviewTopic; onExit: () => voi
   )
 }
 
+/** 모범 답변을 라이팅/스피킹 복습으로 오답 노트에 담는 버튼 */
+function SaveModelButtons({ question, answer, said }: { question: string; answer: string; said?: string }) {
+  const saved = useLiveQuery(
+    () =>
+      db.mistakes
+        .where('kind')
+        .anyOf('writing', 'repeat')
+        .filter((m) => m.category === MODEL_CATEGORY && m.answer === answer)
+        .toArray(),
+    [answer],
+  )
+  if (!saved) return null
+  const has = (k: string) => saved.some((m) => m.kind === k)
+  return (
+    <div className="row save-model">
+      <span className="muted small">오답 노트에 담기</span>
+      <button
+        className="btn ghost small-btn"
+        disabled={has('writing')}
+        onClick={() => saveModelAnswer('writing', question, answer, said)}
+      >
+        {has('writing') ? '✓ 라이팅에 담음' : '✍️ 라이팅으로 담기'}
+      </button>
+      <button
+        className="btn ghost small-btn"
+        disabled={has('repeat')}
+        onClick={() => saveModelAnswer('speaking', question, answer, said)}
+      >
+        {has('repeat') ? '✓ 스피킹에 담음' : '🗣️ 스피킹으로 담기'}
+      </button>
+    </div>
+  )
+}
+
 function InterviewFeedbackBody({ fb }: { fb: InterviewFeedback }) {
   return (
     <>
@@ -619,6 +653,7 @@ function InterviewFeedbackBody({ fb }: { fb: InterviewFeedback }) {
                 🔊
               </button>
               <div>{a.better}</div>
+              <SaveModelButtons question={a.question} answer={a.better} said={a.said} />
             </div>
           )}
         </div>

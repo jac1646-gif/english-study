@@ -10,7 +10,7 @@ import { formatKoDate, today } from '../lib/date'
 import { logSession, markReviewDone } from '../lib/log'
 import { canAsk, makeQuestion, TEST_LABEL, type Question } from '../lib/questions'
 import { sameAnswer } from '../lib/speech'
-import { dueMistakes, GRADUATE_STREAK, reviewResult } from '../lib/srs'
+import { dueMistakes, GRADUATE_STREAK, MODEL_CATEGORY, recordMistake, reviewResult } from '../lib/srs'
 import { useStudyTimer } from '../lib/useStudyTimer'
 
 const KIND_LABEL: Record<MistakeKind, string> = {
@@ -163,11 +163,27 @@ function RewriteCard({ m, onDone }: { m: Mistake; onDone: (ok: boolean, u: strin
   const [input, setInput] = useState('')
   const [shown, setShown] = useState(false)
   const auto = shown && sameAnswer(input, m.answer)
+  const model = m.category === MODEL_CATEGORY
   return (
     <div className="card question window pink">
-      <span className="tag">{KIND_LABEL[m.kind]} · 고쳐 쓰기</span>
-      <div className="sentence bad-text">{m.prompt}</div>
-      <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={3} placeholder="바르게 고쳐 써 보세요" />
+      {model ? (
+        <>
+          <span className="tag">{KIND_LABEL[m.kind]} · 모범 답변 써 보기</span>
+          <div className="muted small">이 질문에 모범 답변처럼 영어로 답해 보세요.</div>
+          <div className="sentence">{m.prompt}</div>
+        </>
+      ) : (
+        <>
+          <span className="tag">{KIND_LABEL[m.kind]} · 고쳐 쓰기</span>
+          <div className="sentence bad-text">{m.prompt}</div>
+        </>
+      )}
+      <textarea
+        value={input}
+        onChange={(e) => setInput(e.target.value)}
+        rows={model ? 5 : 3}
+        placeholder={model ? '영어로 답을 써 보세요' : '바르게 고쳐 써 보세요'}
+      />
       {!shown ? (
         <button className="btn" onClick={() => setShown(true)}>
           정답 보기
@@ -175,7 +191,7 @@ function RewriteCard({ m, onDone }: { m: Mistake; onDone: (ok: boolean, u: strin
       ) : (
         <div className="feedback">
           <div>
-            고친 문장: <b>{m.answer}</b>
+            {model ? '모범 답변' : '고친 문장'}: <b>{m.answer}</b>
           </div>
           {m.note && <div className="muted note-text">{m.note}</div>}
           <div className="row">
@@ -192,12 +208,115 @@ function RewriteCard({ m, onDone }: { m: Mistake; onDone: (ok: boolean, u: strin
   )
 }
 
+async function deleteMistakes(ids: number[]) {
+  const ms = await db.mistakes.bulkGet(ids)
+  // 모범 답변 따라 말하기로 담은 문장은 함께 지운다
+  const modelItems = ms
+    .filter((m) => m?.kind === 'repeat' && m.category === MODEL_CATEGORY && m.refId != null)
+    .map((m) => m!.refId!)
+  await db.mistakes.bulkDelete(ids)
+  if (modelItems.length) await db.listening.bulkDelete(modelItems)
+}
+
+const ADD_KINDS: { kind: MistakeKind; label: string }[] = [
+  { kind: 'writing', label: '작문 (라이팅)' },
+  { kind: 'conversation', label: '회화 (스피킹)' },
+]
+const ADD_CATEGORIES = ['관사', '시제', '주어-동사 일치', '전치사', '어순', '단어 선택', '철자', '문장부호', '단수·복수', '발음', '기타']
+
+function AddMistakeForm({ onClose }: { onClose: () => void }) {
+  const [kind, setKind] = useState<MistakeKind>('writing')
+  const [prompt, setPrompt] = useState('')
+  const [answer, setAnswer] = useState('')
+  const [note, setNote] = useState('')
+  const [category, setCategory] = useState('기타')
+  const [msg, setMsg] = useState<string | null>(null)
+
+  async function save() {
+    if (!prompt.trim() || !answer.trim()) return
+    await recordMistake({ kind, prompt: prompt.trim(), answer: answer.trim(), note: note.trim() || undefined, category })
+    setPrompt('')
+    setAnswer('')
+    setNote('')
+    setMsg('추가했어요. 내일 복습에 나와요.')
+  }
+
+  return (
+    <div className="card window orange add-mistake">
+      <div className="row spread">
+        <h2>오답 직접 추가</h2>
+        <button className="btn ghost small-btn" onClick={onClose}>
+          닫기
+        </button>
+      </div>
+      <div className="seg small-seg">
+        {ADD_KINDS.map((k) => (
+          <button key={k.kind} className={kind === k.kind ? 'on' : ''} onClick={() => setKind(k.kind)}>
+            {k.label}
+          </button>
+        ))}
+      </div>
+      <label className="field">
+        <span className="muted small">틀린 문장 (또는 문제)</span>
+        <input value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="예: I go to school yesterday." />
+      </label>
+      <label className="field">
+        <span className="muted small">올바른 문장</span>
+        <input value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="예: I went to school yesterday." />
+      </label>
+      <label className="field">
+        <span className="muted small">설명 (선택)</span>
+        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="예: 어제 일이라 과거형 went" />
+      </label>
+      <div className="field">
+        <span className="muted small">틀린 유형</span>
+        <div className="chips">
+          {ADD_CATEGORIES.map((c) => (
+            <button key={c} className={`chip pick ${category === c ? 'on' : ''}`} onClick={() => setCategory(c)}>
+              {c}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="row">
+        <button className="btn" onClick={save} disabled={!prompt.trim() || !answer.trim()}>
+          오답 노트에 추가
+        </button>
+        {msg && <span className="good-text small">{msg}</span>}
+      </div>
+    </div>
+  )
+}
+
 function Notebook() {
   const [filter, setFilter] = useState<'active' | 'graduated'>('active')
+  const [adding, setAdding] = useState(false)
+  const [sel, setSel] = useState<Set<number>>(new Set())
+  const [confirm, setConfirm] = useState(false)
   const all = useLiveQuery(() => db.mistakes.orderBy('createdAt').reverse().toArray())
   if (!all) return null
   const list = all.filter((m) => (filter === 'active' ? !m.graduated : m.graduated))
   const t = today()
+  const visibleIds = list.map((m) => m.id!).filter((id) => id != null)
+  const selected = visibleIds.filter((id) => sel.has(id))
+  const allChecked = visibleIds.length > 0 && selected.length === visibleIds.length
+
+  function toggle(id: number) {
+    const n = new Set(sel)
+    if (n.has(id)) n.delete(id)
+    else n.add(id)
+    setSel(n)
+    setConfirm(false)
+  }
+  function toggleAll() {
+    setSel(allChecked ? new Set() : new Set(visibleIds))
+    setConfirm(false)
+  }
+  async function removeSelected() {
+    await deleteMistakes(selected)
+    setSel(new Set())
+    setConfirm(false)
+  }
 
   const byCat = new Map<string, number>()
   for (const m of all) {
@@ -210,14 +329,21 @@ function Notebook() {
     <div className="page">
       <header className="page-head">
         <h1>오답 노트</h1>
-        <button className="btn" onClick={() => go('review')}>
-          오늘의 복습 하기
-        </button>
+        <div className="row" style={{ marginTop: 0 }}>
+          <button className="btn ghost" onClick={() => setAdding(!adding)}>
+            ＋ 직접 추가
+          </button>
+          <button className="btn" onClick={() => go('review')}>
+            오늘의 복습 하기
+          </button>
+        </div>
       </header>
       <p className="muted">
         단어·리스닝·문장 만들기·작문·회화에서 틀린 것이 모두 여기 모여요. 1일 → 3일 → 7일 → 14일
         간격으로 다시 나오고, {GRADUATE_STREAK}번 연속으로 맞히면 졸업해요.
       </p>
+
+      {adding && <AddMistakeForm onClose={() => setAdding(false)} />}
 
       {cats.length > 0 && (
         <div className="card">
@@ -233,13 +359,42 @@ function Notebook() {
       )}
 
       <div className="seg">
-        <button className={filter === 'active' ? 'on' : ''} onClick={() => setFilter('active')}>
+        <button className={filter === 'active' ? 'on' : ''} onClick={() => { setFilter('active'); setSel(new Set()) }}>
           복습 중 ({all.filter((m) => !m.graduated).length})
         </button>
-        <button className={filter === 'graduated' ? 'on' : ''} onClick={() => setFilter('graduated')}>
+        <button className={filter === 'graduated' ? 'on' : ''} onClick={() => { setFilter('graduated'); setSel(new Set()) }}>
           졸업 ({all.filter((m) => m.graduated).length})
         </button>
       </div>
+
+      {selected.length > 0 && (
+        <div className="select-bar">
+          <span>
+            <b>{selected.length}</b>개 선택
+          </span>
+          <span className="spacer" />
+          {confirm ? (
+            <>
+              <span className="small">정말 삭제할까요? 되돌릴 수 없어요.</span>
+              <button className="btn danger" onClick={removeSelected}>
+                삭제
+              </button>
+              <button className="btn" onClick={() => setConfirm(false)}>
+                취소
+              </button>
+            </>
+          ) : (
+            <>
+              <button className="btn" onClick={() => setSel(new Set())}>
+                선택 해제
+              </button>
+              <button className="btn danger" onClick={() => setConfirm(true)}>
+                🗑 삭제
+              </button>
+            </>
+          )}
+        </div>
+      )}
 
       <div className="card">
         {list.length === 0 ? (
@@ -248,20 +403,28 @@ function Notebook() {
           <table className="table">
             <thead>
               <tr>
+                <th className="check-cell">
+                  <input type="checkbox" checked={allChecked} onChange={toggleAll} aria-label="전체 선택" />
+                </th>
                 <th>종류</th>
                 <th>문제</th>
                 <th>정답</th>
                 <th>마지막 내 답</th>
                 <th>틀린 횟수</th>
                 <th>다음 복습</th>
+                <th />
               </tr>
             </thead>
             <tbody>
               {list.map((m) => (
-                <tr key={m.id}>
+                <tr key={m.id} className={sel.has(m.id!) ? 'selected' : ''}>
+                  <td className="check-cell">
+                    <input type="checkbox" checked={sel.has(m.id!)} onChange={() => toggle(m.id!)} aria-label="선택" />
+                  </td>
                   <td className="muted">
                     {KIND_LABEL[m.kind]}
                     {m.testType && <div className="small">{TEST_LABEL[m.testType]}</div>}
+                    {m.category === MODEL_CATEGORY && <div className="small">모범 답변</div>}
                   </td>
                   <td><b>{m.prompt}</b></td>
                   <td>
@@ -273,6 +436,11 @@ function Notebook() {
                   <td className="muted">
                     {m.graduated ? '🎓 졸업' : m.dueDate <= t ? '오늘' : formatKoDate(m.dueDate)}
                     {!m.graduated && <div className="small">연속 {m.streak}/{GRADUATE_STREAK}</div>}
+                  </td>
+                  <td>
+                    <button className="icon-btn row-del" title="삭제" onClick={() => deleteMistakes([m.id!])}>
+                      🗑
+                    </button>
                   </td>
                 </tr>
               ))}

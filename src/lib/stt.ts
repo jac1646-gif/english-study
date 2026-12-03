@@ -24,6 +24,11 @@ interface Rec {
 }
 type RecCtor = new () => Rec
 
+let shared: Rec | null = null
+let running = false
+let sessionId = 0
+let pendingStart: (() => void) | null = null
+
 function ctor(): RecCtor | null {
   const w = window as unknown as { SpeechRecognition?: RecCtor; webkitSpeechRecognition?: RecCtor }
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null
@@ -57,13 +62,15 @@ export function listen(opts: {
     opts.onEnd('')
     return { stop: () => {} }
   }
-  const r = new C()
-  r.lang = 'en-US'
-  r.continuous = opts.continuous ?? false
-  r.interimResults = true
+  // 매번 새로 만들면 브라우저가 마이크 허가를 다시 묻는 경우가 있어서 하나를 계속 다시 쓴다
+  if (!shared) shared = new C()
+  const r = shared
+  const myId = ++sessionId
   let finalText = ''
   let stopped = false
+  const isMine = () => sessionId === myId
   r.onresult = (e) => {
+    if (!isMine()) return
     let interim = ''
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const res = e.results[i]
@@ -73,21 +80,44 @@ export function listen(opts: {
     opts.onText(finalText, interim.trim())
   }
   r.onerror = (e) => {
-    if (e.error === 'aborted') return
+    if (!isMine() || e.error === 'aborted') return
     opts.onError?.(ERR_KO[e.error] ?? `음성 인식 오류 (${e.error})`)
   }
   r.onend = () => {
-    if (stopped) return
+    running = false
+    if (pendingStart) {
+      const f = pendingStart
+      pendingStart = null
+      f()
+      return
+    }
+    if (stopped || !isMine()) return
     stopped = true
     opts.onEnd(finalText)
   }
-  try {
-    r.start()
-  } catch {
-    /* 이미 듣는 중 */
+  const begin = () => {
+    r.lang = 'en-US'
+    r.continuous = opts.continuous ?? false
+    r.interimResults = true
+    try {
+      r.start()
+      running = true
+    } catch {
+      /* 이미 듣는 중 */
+    }
   }
+  if (running) {
+    // 이전 듣기가 끝나면 이어서 시작
+    pendingStart = begin
+    try {
+      r.stop()
+    } catch {
+      /* ignore */
+    }
+  } else begin()
   return {
     stop: () => {
+      if (!isMine()) return
       try {
         r.stop()
       } catch {

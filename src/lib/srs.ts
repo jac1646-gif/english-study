@@ -1,6 +1,9 @@
 import { db, type Mistake, type MistakeKind, type TestType } from '../db/db'
 import { addDays, today } from './date'
 
+/** 인터뷰 모범 답변을 오답 노트에 담은 것 */
+export const MODEL_CATEGORY = '모범 답변'
+
 /** 간격 반복: 1일, 3일, 7일, 14일 뒤 */
 export const INTERVALS = [1, 3, 7, 14]
 /** 연속 정답 몇 번이면 졸업 */
@@ -92,6 +95,37 @@ export async function reviewResult(
 }
 
 /** 오늘 복습할 오답 (오늘 이전 마감 포함) */
+/** 인터뷰 모범 답변을 라이팅(써 보기) 또는 스피킹(따라 말하기) 복습으로 담는다 */
+export async function saveModelAnswer(
+  mode: 'writing' | 'speaking',
+  question: string,
+  answer: string,
+  said?: string,
+): Promise<void> {
+  const kind = mode === 'writing' ? 'writing' : 'repeat'
+  const dup = await db.mistakes
+    .where('kind')
+    .equals(kind)
+    .filter((m) => m.category === MODEL_CATEGORY && m.answer === answer)
+    .first()
+  if (dup) return
+  const note = said ? `질문: ${question}\n내 대답: ${said}` : `질문: ${question}`
+  if (mode === 'writing') {
+    await recordMistake({ kind: 'writing', prompt: question, answer, note, category: MODEL_CATEGORY })
+    return
+  }
+  const refId = await db.listening.add({
+    type: 'model',
+    text: answer,
+    ko: `질문: ${question}`,
+    source: 'ai',
+    seen: 0,
+    correct: 0,
+    createdAt: Date.now(),
+  })
+  await recordMistake({ kind: 'repeat', refId: refId as number, prompt: question, answer, note, category: MODEL_CATEGORY })
+}
+
 export async function dueMistakes(): Promise<Mistake[]> {
   const t = today()
   const list = await db.mistakes.where('dueDate').belowOrEqual(t).toArray()

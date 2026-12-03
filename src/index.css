@@ -642,3 +642,14 @@ body { background-color: #fff; }
 .scroll-waves { bottom: -60px; height: 260px; overflow: hidden; }
 .page.home > :not(.scroll-waves) { position: relative; z-index: 1; }
 @media (max-width: 760px) { .scroll-waves { left: 0; height: 170px; } }
+
+/* 오답 노트: 추가·삭제 */
+.add-mistake .field input { width: 100%; }
+.chip.pick { cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; }
+.chip.pick.on { background: var(--btn-yellow); }
+.row-del { font-size: 16px; opacity: .55; }
+.row-del:hover { opacity: 1; }
+tr.selected td { background: #fff6cf; }
+.saved-note { font-size: 12px; }
+.save-model { margin-top: 8px; gap: 8px; }
+.save-model .btn:disabled { opacity: .7; }
