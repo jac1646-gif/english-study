@@ -639,6 +639,6 @@ body { background-color: #fff; }
 .layout.collapsed .scroll-waves { left: 0; }
 .scroll-waves svg { display: block; overflow: hidden; }
 /* 물결이 들썩여도 아래 흰 틈이 안 보이도록 화면 아래로 60px 더 깔아 둔다 */
-.scroll-waves { bottom: -60px; height: 240px; overflow: hidden; }
+.scroll-waves { bottom: -60px; height: 260px; overflow: hidden; }
 .page.home > :not(.scroll-waves) { position: relative; z-index: 1; }
 @media (max-width: 760px) { .scroll-waves { left: 0; height: 170px; } }
