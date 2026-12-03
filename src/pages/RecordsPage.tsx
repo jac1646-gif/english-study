@@ -16,6 +16,7 @@ const ACT_LABEL: Record<Activity, string> = {
   learn: '✨ 새 단어',
   test: '📝 단어 테스트',
   dictation: '🎧 받아쓰기',
+  listening: '💬 응답 고르기',
   conversation: '🗣️ AI 회화',
   writing: '✍️ 작문',
 }

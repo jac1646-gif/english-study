@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { seedIfNeeded } from './db/seed'
+import { seedIfNeeded, seedListeningIfNeeded } from './db/seed'
 import { NavIcon, type NavIconName } from './components/NavIcon'
 import { HomePage } from './pages/HomePage'
 import { LearnPage } from './pages/LearnPage'
 import { TestPage } from './pages/TestPage'
+import { ListeningPage } from './pages/ListeningPage'
 import { ReviewPage } from './pages/ReviewPage'
 import { WordsPage } from './pages/WordsPage'
 import { RecordsPage } from './pages/RecordsPage'
@@ -13,6 +14,7 @@ export type Route =
   | 'home'
   | 'learn'
   | 'test'
+  | 'listening'
   | 'review'
   | 'mistakes'
   | 'words'
@@ -24,6 +26,7 @@ const NAV: { route: Route; label: string; icon: NavIconName }[] = [
   { route: 'review', label: '오늘의 복습', icon: 'review' },
   { route: 'learn', label: '새 단어', icon: 'learn' },
   { route: 'test', label: '단어 테스트', icon: 'test' },
+  { route: 'listening', label: '리스닝', icon: 'listening' },
   { route: 'words', label: '단어장', icon: 'words' },
   { route: 'mistakes', label: '오답 노트', icon: 'mistakes' },
   { route: 'records', label: '출석·학습 기록', icon: 'records' },
@@ -63,7 +66,9 @@ export default function App() {
   }
 
   useEffect(() => {
-    seedIfNeeded().then(() => setReady(true))
+    seedIfNeeded()
+      .then(seedListeningIfNeeded)
+      .then(() => setReady(true))
     const h = () => setLoc(readHash())
     window.addEventListener('hashchange', h)
     return () => window.removeEventListener('hashchange', h)
@@ -85,6 +90,9 @@ export default function App() {
           ids={(loc.query.get('ids') ?? '').split(',').map(Number).filter((n) => n > 0)}
         />
       )
+      break
+    case 'listening':
+      page = <ListeningPage key={key} initialTab={loc.query.get('tab') ?? undefined} />
       break
     case 'review':
       page = <ReviewPage key={key} mode="review" />
@@ -130,7 +138,7 @@ export default function App() {
           </a>
         ))}
         <div className="nav-soon muted small">
-          곧 추가: 리스닝 · 스피킹 · 라이팅 (새 토플 유형)
+          곧 추가: 스피킹 · 라이팅 (새 토플 유형)
         </div>
       </nav>
       {collapsed && (

@@ -464,3 +464,18 @@ body { line-height: 1.5; }
 /* 흐르는 글자가 세 줄 버튼 밑으로 지나가지 않도록 버튼 주변을 검은 띠 색으로 덮는다 */
 .open-menu { box-shadow: 0 0 0 11px var(--ink), -14px 0 0 11px var(--ink); }
 .layout.collapsed .ticker { padding-left: 0; }
+
+/* ───────── 리스닝 ───────── */
+.listen-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.hint-box { background: #fff6cf; border: 2px dashed var(--ink); border-radius: 12px; padding: 10px 14px; font-weight: 700; }
+.question textarea { font-size: 19px; font-weight: 700; line-height: 1.5; }
+.dict-score { font-size: 20px; font-weight: 800; }
+.dict-score .muted { font-size: 15px; font-weight: 700; }
+.dict-tokens { display: flex; flex-wrap: wrap; gap: 6px; font-size: 20px; font-weight: 700; line-height: 1.4; }
+.tok-ok { padding: 2px 8px; border-radius: 8px; background: var(--good-soft); border: 1.5px solid var(--good); }
+.tok-miss { padding: 2px 8px; border-radius: 8px; background: #ffd9d9; color: var(--bad); border: 1.5px solid var(--bad); text-decoration: underline wavy; text-underline-offset: 4px; }
+.tok-miss.inline { padding: 0 6px; text-decoration: none; font-weight: 700; }
+.choices.one-col { grid-template-columns: 1fr; }
+.field { display: flex; flex-direction: column; gap: 6px; margin: 14px 0; }
+.seg.small-seg button { padding: 6px 14px; font-size: 14px; }
+.card .chips { margin: 12px 0; }

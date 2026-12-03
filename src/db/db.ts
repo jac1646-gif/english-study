@@ -33,7 +33,7 @@ export interface Word {
 }
 
 /** 오답 종류. 이후 단계 기능도 같은 테이블을 사용한다. */
-export type MistakeKind = 'word' | 'dictation' | 'conversation' | 'writing'
+export type MistakeKind = 'word' | 'dictation' | 'response' | 'conversation' | 'writing'
 
 /** 단어 오답의 테스트 유형 */
 export type TestType = 'en2ko' | 'ko2en' | 'listen' | 'blank' | 'synonym'
@@ -71,6 +71,7 @@ export type Activity =
   | 'learn'
   | 'test'
   | 'dictation'
+  | 'listening'
   | 'conversation'
   | 'writing'
 
@@ -95,6 +96,27 @@ export interface Day {
   restPass: 0 | 1
 }
 
+/** 리스닝 문제 (받아쓰기 문장 / 응답 고르기) */
+export interface ListenItem {
+  id?: number
+  type: 'dictation' | 'response'
+  /** 들려줄 영어 */
+  text: string
+  /** 한국어 해석 */
+  ko: string
+  topic?: string
+  /** 응답 고르기: 정답과 오답 보기, 해설 */
+  answer?: string
+  distractors?: string[]
+  why?: string
+  source: 'core' | 'ai'
+  /** 푼 횟수 / 맞힌 횟수 */
+  seen: number
+  correct: number
+  lastSeenAt?: number
+  createdAt: number
+}
+
 export interface Setting {
   key: string
   value: unknown
@@ -106,6 +128,7 @@ export const db = new Dexie('english-study') as Dexie & {
   sessions: EntityTable<Session, 'id'>
   days: EntityTable<Day, 'date'>
   settings: EntityTable<Setting, 'key'>
+  listening: EntityTable<ListenItem, 'id'>
 }
 
 db.version(1).stores({
@@ -114,4 +137,9 @@ db.version(1).stores({
   sessions: '++id, date, activity, startedAt',
   days: 'date',
   settings: 'key',
+})
+
+// v2: 리스닝 문제 테이블 추가 (기존 데이터는 그대로)
+db.version(2).stores({
+  listening: '++id, type, seen, createdAt',
 })

@@ -15,15 +15,14 @@ export function HomePage() {
   const allDays = useLiveQuery(() => db.days.toArray())
   const due = useLiveQuery(dueMistakes)
   const learnedToday = useLiveQuery(wordsIntroducedToday)
-  const testsToday = useLiveQuery(() =>
-    db.sessions.where('date').equals(t).filter((s) => s.activity === 'test').count(),
-  )
+  const todaySessions = useLiveQuery(() => db.sessions.where('date').equals(t).toArray(), [t])
+  const testsToday = todaySessions?.filter((s) => s.activity === 'test').length
   const grad = useLiveQuery(
     () => (settings ? graduationStatus(settings.stage) : Promise.resolve([])),
     [settings?.stage],
   )
 
-  if (!settings || !allDays || !due || !learnedToday) return null
+  if (!settings || !allDays || !due || !learnedToday || !todaySessions) return null
 
   const streak = computeStreak(new Map(allDays.map((d) => [d.date, d])))
   const studySec = day?.studySec ?? 0
@@ -48,6 +47,14 @@ export function HomePage() {
         done: false,
       }
     }
+    if (key === 'dictation') {
+      const d = todaySessions!.some((s) => s.activity === 'dictation')
+      const r = todaySessions!.some((s) => s.activity === 'listening')
+      if (d && r) return { text: '완료', done: true }
+      if (d) return { text: '받아쓰기 완료 · 응답 고르기 남음', done: false }
+      if (r) return { text: '응답 고르기 완료 · 받아쓰기 남음', done: false }
+      return { text: '받아쓰기 10문장 + 응답 고르기 8문제', done: false }
+    }
     return { text: '준비 중 (다음 단계에서 추가)', done: false }
   }
 
@@ -56,6 +63,9 @@ export function HomePage() {
     else if (key === 'words') {
       if (learnedToday!.length >= settings!.dailyNewWords) go('test', { set: 'today' })
       else go('learn')
+    } else if (key === 'dictation') {
+      const d = todaySessions!.some((s) => s.activity === 'dictation')
+      go('listening', d ? { tab: 'response' } : undefined)
     }
   }
 
@@ -138,8 +148,8 @@ export function HomePage() {
           })}
         </ol>
         <p className="muted small">
-          복습을 먼저 하고 새 학습을 하는 순서예요. 3~5번은 새 토플 유형(응답 고르기, 듣고 따라
-          말하기, 문장 만들기)에 맞춰 다음 단계에서 만들어져요. 그때까지는 1, 2번을 충분히 해 주세요.
+          복습을 먼저 하고 새 학습을 하는 순서예요. 4, 5번(듣고 따라 말하기, 문장 만들기)은 곧
+          추가돼요. 그때까지는 1~3번을 충분히 해 주세요.
         </p>
       </section>
 

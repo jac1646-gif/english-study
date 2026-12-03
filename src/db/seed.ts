@@ -1,4 +1,5 @@
 import { parseCoreWords } from '../data/coreWords'
+import { DICTATION, RESPONSES } from '../data/listening'
 import { db } from './db'
 
 /**
@@ -71,5 +72,41 @@ export async function seedIfNeeded(): Promise<void> {
       }))
     await db.words.bulkAdd(rows)
     await db.settings.put({ key: 'seedVersion', value: SEED_VERSION })
+  })
+}
+
+const LISTENING_SEED_VERSION = 1
+
+/** 리스닝 기본 문제를 한 번만 넣는다 */
+export async function seedListeningIfNeeded(): Promise<void> {
+  const v = ((await db.settings.get('listeningSeed'))?.value as number | undefined) ?? 0
+  if (v >= LISTENING_SEED_VERSION) return
+  const now = Date.now()
+  await db.transaction('rw', db.listening, db.settings, async () => {
+    await db.listening.bulkAdd([
+      ...DICTATION.map((d, i) => ({
+        type: 'dictation' as const,
+        text: d.text,
+        ko: d.ko,
+        topic: d.topic,
+        source: 'core' as const,
+        seen: 0,
+        correct: 0,
+        createdAt: now + i,
+      })),
+      ...RESPONSES.map((r, i) => ({
+        type: 'response' as const,
+        text: r.prompt,
+        ko: r.ko,
+        answer: r.answer,
+        distractors: [...r.wrong],
+        why: r.why,
+        source: 'core' as const,
+        seen: 0,
+        correct: 0,
+        createdAt: now + i,
+      })),
+    ])
+    await db.settings.put({ key: 'listeningSeed', value: LISTENING_SEED_VERSION })
   })
 }

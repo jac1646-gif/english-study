@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, type Mistake, type MistakeKind } from '../db/db'
+import { db, type ListenItem, type Mistake, type MistakeKind } from '../db/db'
+import { DictationCard, ResponseCard } from '../components/ListeningCards'
 import { go } from '../App'
 import { QuestionCard } from '../components/QuestionCard'
 import { formatKoDate, today } from '../lib/date'
@@ -13,11 +14,12 @@ import { useStudyTimer } from '../lib/useStudyTimer'
 const KIND_LABEL: Record<MistakeKind, string> = {
   word: '단어',
   dictation: '받아쓰기',
+  response: '응답 고르기',
   conversation: '회화',
   writing: '작문',
 }
 
-type Item = { m: Mistake; q?: Question }
+type Item = { m: Mistake; q?: Question; li?: ListenItem }
 
 export function ReviewPage({ mode }: { mode: 'review' | 'notebook' }) {
   return mode === 'review' ? <ReviewSession /> : <Notebook />
@@ -43,6 +45,9 @@ function ReviewSession() {
           if (!w) continue
           const t = m.testType && canAsk(w, m.testType) ? m.testType : 'ko2en'
           out.push({ m, q: makeQuestion(w, t, pool) })
+        } else if ((m.kind === 'dictation' || m.kind === 'response') && m.refId != null) {
+          const li = await db.listening.get(m.refId)
+          out.push(li ? { m, li } : { m })
         } else {
           out.push({ m })
         }
@@ -131,6 +136,10 @@ function ReviewSession() {
       </div>
       {it.q ? (
         <QuestionCard q={it.q} onDone={onAnswer} index={idx} total={items.length} />
+      ) : it.li && it.m.kind === 'dictation' ? (
+        <DictationCard item={it.li} accent="US" index={idx} total={items.length} onDone={(ok, u) => onAnswer(ok, u)} />
+      ) : it.li && it.m.kind === 'response' ? (
+        <ResponseCard item={it.li} accent="US" index={idx} total={items.length} onDone={onAnswer} />
       ) : (
         <RewriteCard m={it.m} onDone={onAnswer} />
       )}
@@ -195,7 +204,7 @@ function Notebook() {
         </button>
       </header>
       <p className="muted">
-        단어·받아쓰기·회화·작문에서 틀린 것이 모두 여기 모여요. 1일 → 3일 → 7일 → 14일
+        단어·받아쓰기·응답 고르기·회화·작문에서 틀린 것이 모두 여기 모여요. 1일 → 3일 → 7일 → 14일
         간격으로 다시 나오고, {GRADUATE_STREAK}번 연속으로 맞히면 졸업해요.
       </p>
 

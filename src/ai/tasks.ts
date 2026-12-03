@@ -54,3 +54,76 @@ JSON 형식: {"meaning":"...","pos":"..."}`,
     SYSTEM,
   )
 }
+
+/** AI로 새 리스닝 문제 만들기 (토플 기초반 수준). 만든 개수를 돌려준다 */
+export async function generateListening(type: 'dictation' | 'response', n = 10): Promise<number> {
+  const p = await getProvider()
+  const have = await db.listening.where('type').equals(type).toArray()
+  const avoid = have
+    .slice(-30)
+    .map((x) => `- ${x.text}`)
+    .join('\n')
+  const now = Date.now()
+  if (type === 'dictation') {
+    const out = await generateJson<{ items: { text: string; ko: string; topic: string }[] }>(
+      p,
+      `토플 기초반 학생을 위한 영어 받아쓰기 문장 ${n}개를 만들어 줘.
+규칙:
+- 8~14단어, 캠퍼스 생활·일상·쉬운 학술 내용(생물, 역사, 지구과학 등)을 섞어서.
+- 자연스러운 미국 대학 생활 표현, 숫자는 단어로 (예: fifteen).
+- 너무 쉬운 문장(I like apples)은 피하고 토플 리스닝에 나올 만한 문장으로.
+- topic은 "캠퍼스", "일상", "학술" 중 하나. ko는 자연스러운 한국어 해석.
+아래 문장과 겹치지 않게:
+${avoid}
+
+JSON 형식: {"items":[{"text":"...","ko":"...","topic":"..."}]}`,
+      SYSTEM,
+    )
+    const rows = (out.items ?? [])
+      .filter((x) => x.text && x.ko)
+      .map((x, i) => ({
+        type: 'dictation' as const,
+        text: x.text.trim(),
+        ko: x.ko.trim(),
+        topic: x.topic,
+        source: 'ai' as const,
+        seen: 0,
+        correct: 0,
+        createdAt: now + i,
+      }))
+    await db.listening.bulkAdd(rows)
+    return rows.length
+  }
+  const out = await generateJson<{
+    items: { prompt: string; ko: string; answer: string; wrong: string[]; why: string }[]
+  }>(
+    p,
+    `새 토플 "Listen and Choose a Response" 유형 문제 ${n}개를 만들어 줘. 토플 기초반 수준.
+규칙:
+- prompt: 캠퍼스·일상에서 누군가 하는 짧은 말이나 질문 (6~14단어).
+- answer: 가장 자연스러운 응답 한 문장.
+- wrong: 오답 3개. 같은 단어를 반복하거나 비슷한 발음으로 헷갈리게 하거나, 질문의 종류(언제/어디/누구)를 잘못 알아들은 응답처럼 토플 함정 스타일로.
+- ko: prompt의 한국어 해석. why: 왜 정답인지와 오답 함정을 한국어 1~2문장으로.
+아래 질문과 겹치지 않게:
+${avoid}
+
+JSON 형식: {"items":[{"prompt":"...","ko":"...","answer":"...","wrong":["...","...","..."],"why":"..."}]}`,
+    SYSTEM,
+  )
+  const rows = (out.items ?? [])
+    .filter((x) => x.prompt && x.answer && Array.isArray(x.wrong) && x.wrong.length >= 3)
+    .map((x, i) => ({
+      type: 'response' as const,
+      text: x.prompt.trim(),
+      ko: x.ko,
+      answer: x.answer.trim(),
+      distractors: x.wrong.slice(0, 3).map((w) => w.trim()),
+      why: x.why,
+      source: 'ai' as const,
+      seen: 0,
+      correct: 0,
+      createdAt: now + i,
+    }))
+  await db.listening.bulkAdd(rows)
+  return rows.length
+}
