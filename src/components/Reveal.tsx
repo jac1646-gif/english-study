@@ -6,11 +6,14 @@ export function Reveal({
   as: Tag = 'div',
   className = '',
   delay = 0,
+  amount = 0.12,
 }: {
   children: ReactNode
   as?: 'div' | 'section' | 'li'
   className?: string
   delay?: number
+  /** 이만큼(0~1) 보이면 나타난다 */
+  amount?: number
 }) {
   const ref = useRef<HTMLElement>(null)
   const [shown, setShown] = useState(false)
@@ -23,16 +26,17 @@ export function Reveal({
     }
     const io = new IntersectionObserver(
       (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setShown(true)
-          io.disconnect()
+        for (const e of entries) {
+          if (e.isIntersecting && e.intersectionRatio >= amount) setShown(true)
+          // 다시 위로 올려서 화면 아래쪽으로 빠지면 숨긴다 (위로 지나간 건 그대로)
+          else if (e.boundingClientRect.top > 0) setShown(false)
         }
       },
-      { threshold: 0, rootMargin: '0px 0px -10% 0px' },
+      { threshold: [0, amount] },
     )
     io.observe(el)
     return () => io.disconnect()
-  }, [])
+  }, [amount])
 
   return (
     <Tag

@@ -148,13 +148,13 @@ export function HomePage() {
         </div>
       </div>
 
-      <Reveal as="section" className="card window">
+      <Reveal as="section" amount={0.3} className="card window">
         <h2>오늘의 루틴</h2>
         <ol className="routine">
           {steps.map((s, i) => {
             const st = status(s.key)
             return (
-              <Reveal as="li" delay={120 + i * 90} key={s.key} className={`${st.done ? 'done' : ''} ${s.ready ? '' : 'soon'}`}>
+              <Reveal as="li" amount={0.6} delay={250 + i * 90} key={s.key} className={`${st.done ? 'done' : ''} ${s.ready ? '' : 'soon'}`}>
                 <span className="r-num">{st.done ? '✓' : i + 1}</span>
                 <div className="r-body">
                   <div className="r-title">
@@ -178,7 +178,7 @@ export function HomePage() {
       </Reveal>
 
       {grad && grad.length > 0 && (
-        <Reveal as="section" className="card window green">
+        <Reveal as="section" amount={0.3} className="card window green">
           <h2>{STAGE_NAME[settings.stage]} 단계 졸업 조건</h2>
           <p className="muted small">
             기간은 상관없어요. 조건을 모두 채우면 다음 단계로 가자고 알려 드릴게요.
@@ -190,7 +190,7 @@ export function HomePage() {
                 g.current != null &&
                 g.current >= g.target
               return (
-                <Reveal as="li" delay={120 + gi * 90} key={g.label}>
+                <Reveal as="li" amount={0.6} delay={250 + gi * 90} key={g.label}>
                   <div className="g-row">
                     <span>
                       {ok ? '✅ ' : ''}
