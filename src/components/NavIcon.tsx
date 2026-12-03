@@ -20,15 +20,29 @@ function Defs({ id }: { id: string }) {
     <defs>
       {/* 스마일 이모지 얼굴 색 */}
       <linearGradient id={`${id}-face`} x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="#ffc552" />
-        <stop offset="1" stopColor="#f08a24" />
+        <stop offset="0" stopColor="#fff6d0" />
+        <stop offset="0.35" stopColor="#ffc94f" />
+        <stop offset="1" stopColor="#e9761a" />
       </linearGradient>
       <linearGradient id={`${id}-deep`} x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="#f59a2e" />
-        <stop offset="1" stopColor="#d96a12" />
+        <stop offset="0" stopColor="#ffd88a" />
+        <stop offset="0.35" stopColor="#f7a23a" />
+        <stop offset="1" stopColor="#cc5a0c" />
       </linearGradient>
       <filter id={`${id}-pop`} x="-20%" y="-20%" width="140%" height="150%">
-        <feDropShadow dx="0" dy="1" stdDeviation="0.6" floodColor="#a4500a" floodOpacity="0.35" />
+        {/* 바깥 테두리를 진한 주황으로 살짝 둘러 노란 배지와 구분 */}
+        <feMorphology in="SourceAlpha" operator="dilate" radius="0.55" result="grow" />
+        <feFlood floodColor="#c25a0c" result="rimColor" />
+        <feComposite in="rimColor" in2="grow" operator="in" result="rim" />
+        <feOffset in="grow" dy="1.1" result="drop" />
+        <feGaussianBlur in="drop" stdDeviation="0.5" result="dropBlur" />
+        <feFlood floodColor="#8a3d05" floodOpacity="0.45" result="shColor" />
+        <feComposite in="shColor" in2="dropBlur" operator="in" result="shadow" />
+        <feMerge>
+          <feMergeNode in="shadow" />
+          <feMergeNode in="rim" />
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>
       </filter>
     </defs>
   )
