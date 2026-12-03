@@ -391,7 +391,7 @@ function Compose() {
   )
 }
 
-function FeedbackView({ fb, onNew }: { fb: WritingFeedback; onNew: () => void }) {
+export function FeedbackView({ fb, onNew }: { fb: WritingFeedback; onNew?: () => void }) {
   return (
     <section className="card window pink">
       <div className="row spread">
@@ -438,14 +438,16 @@ function FeedbackView({ fb, onNew }: { fb: WritingFeedback; onNew: () => void })
           </ul>
         </>
       )}
-      <div className="row">
-        <button className="btn big" onClick={() => go('home')}>
-          오늘의 루틴으로 →
-        </button>
-        <button className="btn ghost" onClick={onNew}>
-          새 글 쓰기
-        </button>
-      </div>
+      {onNew && (
+        <div className="row">
+          <button className="btn big" onClick={() => go('home')}>
+            오늘의 루틴으로 →
+          </button>
+          <button className="btn ghost" onClick={onNew}>
+            새 글 쓰기
+          </button>
+        </div>
+      )}
     </section>
   )
 }

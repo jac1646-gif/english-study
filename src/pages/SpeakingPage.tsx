@@ -273,10 +273,10 @@ function joinText(...parts: string[]) {
 }
 
 /** 질문 하나에 대한 대답 녹음: 제한 시간 동안 계속 듣고, 끊기면 다시 이어서 듣는다 */
-function AnswerRecorder({ onFinish }: { onFinish: (text: string) => void }) {
+export function AnswerRecorder({ onFinish, sec = ANSWER_SEC }: { onFinish: (text: string) => void; sec?: number }) {
   const [phase, setPhase] = useState<'idle' | 'rec'>('idle')
   const [live, setLive] = useState('')
-  const [left, setLeft] = useState(ANSWER_SEC)
+  const [left, setLeft] = useState(sec)
   const [err, setErr] = useState<string | null>(null)
   const committed = useRef('')
   const active = useRef(false)
@@ -328,8 +328,8 @@ function AnswerRecorder({ onFinish }: { onFinish: (text: string) => void }) {
     committed.current = ''
     setLive('')
     setErr(null)
-    setLeft(ANSWER_SEC)
-    deadline.current = Date.now() + ANSWER_SEC * 1000
+    setLeft(sec)
+    deadline.current = Date.now() + sec * 1000
     active.current = true
     setPhase('rec')
     loop()
@@ -351,7 +351,7 @@ function AnswerRecorder({ onFinish }: { onFinish: (text: string) => void }) {
     <div className="recorder">
       {phase === 'idle' ? (
         <button className="mic-btn" onClick={begin}>
-          🎤 대답 시작 ({ANSWER_SEC}초)
+          🎤 대답 시작 ({sec}초)
         </button>
       ) : (
         <>
@@ -362,7 +362,7 @@ function AnswerRecorder({ onFinish }: { onFinish: (text: string) => void }) {
             <span className={`countdown ${left <= 10 ? 'hurry' : ''}`}>{left}초</span>
           </div>
           <div className="bar thin">
-            <div style={{ width: `${(left / ANSWER_SEC) * 100}%` }} />
+            <div style={{ width: `${(left / sec) * 100}%` }} />
           </div>
           <div className="live-text">{live || '듣는 중… 영어로 대답해 보세요'}</div>
         </>
@@ -602,7 +602,7 @@ function SaveModelButtons({ question, answer, said }: { question: string; answer
   )
 }
 
-function InterviewFeedbackBody({ fb }: { fb: InterviewFeedback }) {
+export function InterviewFeedbackBody({ fb }: { fb: InterviewFeedback }) {
   return (
     <>
       <div className="row spread">

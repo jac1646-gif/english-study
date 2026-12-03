@@ -76,6 +76,7 @@ export type Activity =
   | 'repeat'
   | 'conversation'
   | 'writing'
+  | 'mock'
 
 export interface Session {
   id?: number

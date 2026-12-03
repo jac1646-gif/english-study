@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { MockPage } from './pages/MockPage'
 import { startDriveSync } from './lib/gdrive'
 import { seedIfNeeded, seedIntermediateIfNeeded, seedListeningIfNeeded, seedWritingIfNeeded } from './db/seed'
 import { NavIcon, type NavIconName } from './components/NavIcon'
@@ -16,6 +17,7 @@ import { SettingsPage } from './pages/SettingsPage'
 
 export type Route =
   | 'home'
+  | 'mock'
   | 'learn'
   | 'test'
   | 'listening'
@@ -35,6 +37,7 @@ const NAV: { route: Route; label: string; icon: NavIconName }[] = [
   { route: 'listening', label: '리스닝', icon: 'listening' },
   { route: 'speaking', label: '스피킹', icon: 'speaking' },
   { route: 'writing', label: '라이팅', icon: 'writing' },
+  { route: 'mock', label: '실전 모의고사', icon: 'mock' },
   { route: 'words', label: '단어장', icon: 'words' },
   { route: 'mistakes', label: '오답 노트', icon: 'mistakes' },
   { route: 'records', label: '출석·학습 기록', icon: 'records' },
@@ -112,6 +115,9 @@ export default function App() {
       break
     case 'writing':
       page = <WritingPage key={key} initialTab={loc.query.get('tab') ?? undefined} />
+      break
+    case 'mock':
+      page = <MockPage key={key} />
       break
     case 'review':
       page = <ReviewPage key={key} mode="review" />

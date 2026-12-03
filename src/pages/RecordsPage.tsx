@@ -21,6 +21,7 @@ const ACT_LABEL: Record<Activity, string> = {
   repeat: '🔁 따라 말하기',
   conversation: '🎙️ AI 인터뷰',
   writing: '✉️ 이메일·일기 첨삭',
+  mock: '🏁 실전 모의고사',
 }
 
 export function RecordsPage() {

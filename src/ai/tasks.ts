@@ -183,7 +183,10 @@ export interface WritingFeedback {
 /** 이메일·일기 첨삭 */
 export async function correctWriting(
   text: string,
-  task: { kind: 'email'; situation: string; points: string[] } | { kind: 'diary'; topic: string },
+  task:
+    | { kind: 'email'; situation: string; points: string[] }
+    | { kind: 'diary'; topic: string }
+    | { kind: 'discussion'; question: string; posts: string[] },
 ): Promise<WritingFeedback> {
   const p = await getProvider()
   const taskDesc =
@@ -191,7 +194,11 @@ export async function correctWriting(
       ? `과제: 새 토플 "Write an Email" 유형.
 상황: ${task.situation}
 꼭 들어가야 할 내용: ${task.points.join(' / ')}`
-      : `과제: 영어 일기 / 짧은 글. 주제: ${task.topic}`
+      : task.kind === 'discussion'
+        ? `과제: 새 토플 "Write for an Academic Discussion" 유형 (교수 질문에 자기 의견을 근거와 함께 100단어 이상, 다른 학생 글과 다른 자기 생각을 더하는 것이 중요).
+교수 질문: ${task.question}
+다른 학생 글: ${task.posts.join(' / ')}`
+        : `과제: 영어 일기 / 짧은 글. 주제: ${task.topic}`
   const L = await level()
   const out = await generateJson<WritingFeedback>(
     p,
