@@ -23,14 +23,49 @@ if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   speechSynthesis.getVoices()
 }
 
+/* ───── 볼륨 (이 브라우저에 기억) ───── */
+function readNum(key: string, def: number): number {
+  try {
+    const v = localStorage.getItem(key)
+    return v == null ? def : Number(v)
+  } catch {
+    return def
+  }
+}
+let volume = Math.min(1, Math.max(0, readNum('ttsVolume', 1)))
+let muted = readNum('ttsMuted', 0) === 1
+const listeners = new Set<() => void>()
+
+export function getVolume(): { volume: number; muted: boolean } {
+  return { volume, muted }
+}
+export function setVolume(v: { volume?: number; muted?: boolean }): void {
+  if (v.volume != null) volume = Math.min(1, Math.max(0, v.volume))
+  if (v.muted != null) muted = v.muted
+  try {
+    localStorage.setItem('ttsVolume', String(volume))
+    localStorage.setItem('ttsMuted', muted ? '1' : '0')
+  } catch {
+    /* ignore */
+  }
+  if (muted && 'speechSynthesis' in window) speechSynthesis.cancel()
+  listeners.forEach((f) => f())
+}
+export function onVolumeChange(f: () => void): () => void {
+  listeners.add(f)
+  return () => listeners.delete(f)
+}
+
 export function speak(text: string, rate = 0.9, accent: Accent = 'US'): void {
   if (!('speechSynthesis' in window)) return
   speechSynthesis.cancel()
+  if (muted || volume === 0) return
   const u = new SpeechSynthesisUtterance(text)
   const v = pickVoice(accent)
   if (v) u.voice = v
   u.lang = accent === 'UK' ? 'en-GB' : 'en-US'
   u.rate = rate
+  u.volume = volume
   speechSynthesis.speak(u)
 }
 

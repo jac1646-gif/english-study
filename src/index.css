@@ -587,3 +587,30 @@ body { background-color: #fff; }
 .open-menu { border-color: var(--ink); box-shadow: 0 0 0 9px #fff; top: 13px; }
 /* 세 줄 버튼: 한 칸 아래로, 흰 테두리 없이 */
 .open-menu { top: 46px; box-shadow: none; }
+
+/* ───────── 볼륨 버튼 ───────── */
+.vol {
+  position: fixed; top: 46px; left: 246px; z-index: 21; height: 24px; width: 24px; display: flex; align-items: center;
+  border: 1.5px solid var(--ink); border-radius: 999px; background: var(--btn-yellow); overflow: hidden;
+  transition: width .2s ease, left .25s ease, background .15s;
+}
+.vol.with-menu-btn { left: 40px; }
+.vol:hover, .vol:focus-within { width: 148px; background: #fff; }
+.vol-btn {
+  flex-shrink: 0; width: 21px; height: 21px; padding: 0; border: none; border-radius: 50%; cursor: pointer;
+  display: grid; place-items: center; background: transparent; color: var(--ink);
+}
+.vol:hover .vol-btn, .vol:focus-within .vol-btn { background: var(--btn-yellow); }
+.vol.muted .vol-btn { color: #8a8594; }
+.vol-panel { display: flex; align-items: center; gap: 6px; padding: 0 8px 0 6px; opacity: 0; transition: opacity .15s; }
+.vol:hover .vol-panel, .vol:focus-within .vol-panel { opacity: 1; }
+.vol-panel input[type=range] {
+  -webkit-appearance: none; appearance: none; width: 80px; height: 6px; border-radius: 99px; border: 1.2px solid var(--ink);
+  background: linear-gradient(90deg, var(--orange) var(--p), #fff var(--p)); padding: 0; cursor: pointer; box-shadow: none;
+}
+.vol-panel input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: var(--btn-yellow); border: 1.5px solid var(--ink);
+}
+.vol-panel input[type=range]::-moz-range-thumb { width: 10px; height: 10px; border-radius: 50%; background: var(--btn-yellow); border: 1.5px solid var(--ink); }
+.vol-num { font-size: 11px; font-weight: 800; min-width: 22px; text-align: right; font-family: var(--body); }
+@media (max-width: 760px) { .vol { left: auto; right: 10px; top: 10px; } }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { seedIfNeeded, seedListeningIfNeeded, seedWritingIfNeeded } from './db/seed'
 import { NavIcon, type NavIconName } from './components/NavIcon'
+import { VolumeControl } from './components/VolumeControl'
 import { HomePage } from './pages/HomePage'
 import { LearnPage } from './pages/LearnPage'
 import { TestPage } from './pages/TestPage'
@@ -158,6 +159,7 @@ export default function App() {
           </svg>
         </button>
       )}
+      <VolumeControl collapsed={collapsed} />
       <div className="main-wrap">
         <Ticker />
         <main className="content">{page}</main>
