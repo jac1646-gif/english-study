@@ -34,7 +34,7 @@ export function QuestionCard({ q, onDone, index, total }: Props) {
     if (result) return
     const correct =
       q.choices ? user === q.answer : sameAnswer(user, q.answer)
-    if (!correct && q.type === 'blank') {
+    if (!correct && (q.type === 'blank' || q.type === 'ko2en')) {
       const syn = synonymsOf(q.word).find((s) => sameAnswer(user, s))
       if (syn) {
         // 동의어는 틀린 답으로 치지 않고, 다른 단어를 다시 적게 한다
@@ -145,7 +145,7 @@ export function QuestionCard({ q, onDone, index, total }: Props) {
       {synHint && !result && (
         <div className="feedback syn-hint">
           <div className="fb-title">&quot;{synHint}&quot;는 뜻이 비슷한 동의어예요! 🙂</div>
-          <div>이 문장에 들어갈 <b>다른 동의어</b>를 적어 보세요. (틀린 걸로 치지 않아요)</div>
+          <div>{q.type === 'blank' ? '이 문장에 들어갈 ' : ''}<b>다른 동의어</b>를 적어 보세요. (틀린 걸로 치지 않아요)</div>
         </div>
       )}
 
