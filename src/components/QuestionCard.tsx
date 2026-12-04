@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { sameAnswer, speak } from '../lib/speech'
-import { TEST_LABEL, type Question } from '../lib/questions'
+import { synonymsOf, TEST_LABEL, type Question } from '../lib/questions'
 
 interface Props {
   q: Question
@@ -13,12 +13,15 @@ interface Props {
 export function QuestionCard({ q, onDone, index, total }: Props) {
   const [input, setInput] = useState('')
   const [result, setResult] = useState<null | { correct: boolean; user: string }>(null)
+  /** 빈칸 문제에서 동의어를 적었을 때 알려 줄 단어 */
+  const [synHint, setSynHint] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const nextRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     setInput('')
     setResult(null)
+    setSynHint(null)
     if (q.type === 'listen') setTimeout(() => speak(q.word.word, 0.8), 250)
     setTimeout(() => inputRef.current?.focus(), 50)
   }, [q])
@@ -31,6 +34,16 @@ export function QuestionCard({ q, onDone, index, total }: Props) {
     if (result) return
     const correct =
       q.choices ? user === q.answer : sameAnswer(user, q.answer)
+    if (!correct && q.type === 'blank') {
+      const syn = synonymsOf(q.word).find((s) => sameAnswer(user, s))
+      if (syn) {
+        // 동의어는 틀린 답으로 치지 않고, 다른 단어를 다시 적게 한다
+        setSynHint(user.trim())
+        setInput('')
+        setTimeout(() => inputRef.current?.focus(), 30)
+        return
+      }
+    }
     setResult({ correct, user })
   }
 
@@ -127,6 +140,13 @@ export function QuestionCard({ q, onDone, index, total }: Props) {
             </button>
           )}
         </form>
+      )}
+
+      {synHint && !result && (
+        <div className="feedback syn-hint">
+          <div className="fb-title">&quot;{synHint}&quot;는 뜻이 비슷한 동의어예요! 🙂</div>
+          <div>이 문장에 들어갈 <b>다른 동의어</b>를 적어 보세요. (틀린 걸로 치지 않아요)</div>
+        </div>
       )}
 
       {q.choices && !result && (

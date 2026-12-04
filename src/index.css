@@ -256,6 +256,7 @@ input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--blue); c
 .feedback { border: 2.5px solid var(--ink); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; background: #fff; }
 .feedback.ok { background: var(--good-soft); }
 .feedback.no { background: var(--bad-soft); }
+.feedback.syn-hint { background: #fff4c2; }
 .fb-title { font-family: var(--display); font-size: 19px; }
 .bad-text { color: var(--bad); font-weight: 700; }
 .score { font-family: var(--display); font-size: 48px; margin-bottom: 8px; color: var(--yellow); -webkit-text-stroke: 2.5px var(--ink); paint-order: stroke fill; text-shadow: 4px 4px 0 var(--ink); }
