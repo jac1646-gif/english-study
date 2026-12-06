@@ -6,8 +6,8 @@
 import { db } from '../db/db'
 
 export const FIREBASE = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || '',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || '',
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyAizgLX0y0O3mGmhjvXgXGqT2JtldqiPWw',
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'english-ranking',
 }
 
 export const rankingConfigured = () => !!(FIREBASE.apiKey && FIREBASE.projectId)
