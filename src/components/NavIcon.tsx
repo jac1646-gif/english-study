@@ -13,6 +13,7 @@ export type NavIconName =
   | 'speaking'
   | 'writing'
   | 'mock'
+  | 'ranking'
   | 'words'
   | 'mistakes'
   | 'records'
@@ -139,6 +140,17 @@ const GLYPHS: Record<NavIconName, { blob: ReactNode; line: ReactNode }> = {
         <rect x="5.5" y="9" width="20.5" height="14.5" rx="1.6" />
         <path d="M5.8 9.6l10 7.4 10-7.4" />
         <path d="M23.6 21.6q-2.4-1.8-1.2-3.2 .9-.9 1.6.2.7-1.1 1.6-.2 1.2 1.4-2 3.2Z" fill={C.pink} />
+      </>
+    ),
+  },
+  ranking: {
+    blob: <path d="M10 6.5h13v6.5a6.5 6.5 0 0 1-13 0Z" fill={C.yellow} transform="translate(.8 .8)" />,
+    line: (
+      <>
+        <path d="M9.6 5.8h12.8v6.6a6.4 6.4 0 0 1-12.8 0Z" />
+        <path d="M9.6 8.2H6.4q0 4.6 4 5.4M22.4 8.2h3.2q0 4.6-4 5.4" />
+        <path d="M16 18.8v3.6M11.6 26.2h8.8l-1.2-3.8h-6.4Z" />
+        <Face x={16} y={11} s={0.7} />
       </>
     ),
   },

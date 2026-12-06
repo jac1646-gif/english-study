@@ -8,6 +8,9 @@ import { dueMistakes } from '../lib/srs'
 import { graduationStatus, routineFor, STAGE_NAME } from '../lib/stage'
 import { wordsIntroducedToday } from '../lib/words'
 import { Reveal } from '../components/Reveal'
+import { useEffect } from 'react'
+import { computeScores } from '../lib/score'
+import { myNickname, pushScore, rankingConfigured } from '../lib/ranking'
 import { ScrollWaves } from '../components/ScrollWaves'
 
 export function HomePage() {
@@ -23,6 +26,14 @@ export function HomePage() {
     () => (settings ? graduationStatus(settings.stage) : Promise.resolve([])),
     [settings?.stage],
   )
+
+  // 점수는 기록이 바뀔 때마다 다시 계산
+  const score = useLiveQuery(computeScores)
+  const nick = useLiveQuery(myNickname)
+  useEffect(() => {
+    if (score && nick && rankingConfigured())
+      pushScore({ total: score.total, week: score.week, streak: score.today.streakDays }).catch(() => {})
+  }, [score?.total, score?.week, nick])
 
   if (!settings || !allDays || !due || !learnedToday || !todaySessions) return null
 
@@ -156,11 +167,22 @@ export function HomePage() {
           </div>
         </div>
         <div className="card stat">
-          <div className="stat-label">연속 출석</div>
-          <div className="stat-value">🔥 {streak}일</div>
-          <a className="muted small" href="#/records">
-            달력 보기 →
-          </a>
+          <div className="stat-label">연속 출석 · 성실 점수</div>
+          <div className="stat-value streak-score">
+            <span>🔥 {streak}일</span>
+            <span className="score-num">⭐ {(score?.total ?? 0).toLocaleString()}점</span>
+          </div>
+          <div className="muted small">
+            오늘 +{score?.today.total ?? 0}점{nick ? ` · ${nick}` : ''}
+          </div>
+          <div className="row stat-links">
+            <a className="muted small" href="#/records">
+              달력 보기 →
+            </a>
+            <a className="muted small" href="#/ranking">
+              랭킹 보기 →
+            </a>
+          </div>
         </div>
       </div>
       </div>

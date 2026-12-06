@@ -810,3 +810,26 @@ tr.selected td { background: #fff6cf; }
 }
 @keyframes sheet-up { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
 @keyframes sheet-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ───────── 점수·랭킹 ───────── */
+.streak-score { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.streak-score .score-num { font-size: 22px; }
+.stat-links { gap: 14px; margin-top: 4px; }
+.rank-join input { flex: 1 1 180px; min-width: 0; }
+.rank-tabs { margin: 16px 0 10px; }
+.rank-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.rank-list li {
+  display: grid; grid-template-columns: 40px 1fr auto auto; align-items: center; gap: 10px;
+  padding: 10px 14px; background: #fff; border: 1.5px solid var(--ink); border-radius: 14px;
+}
+.rank-list li.me { background: #fff3c4; border-width: 2.5px; }
+.rank-no { font-family: var(--display); font-size: 18px; text-align: center; }
+.rank-name { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; gap: 6px; align-items: center; }
+.rank-score { font-family: var(--display); font-size: 17px; }
+.pill.tiny { font-size: 11px; padding: 1px 8px; }
+.score-rules { margin: 0 0 8px; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+@media (max-width: 760px) {
+  .rank-list li { grid-template-columns: 32px 1fr auto; padding: 9px 10px; }
+  .rank-streak { display: none; }
+}
+@media (max-width: 760px) { .table th { white-space: nowrap; } }
