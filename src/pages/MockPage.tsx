@@ -13,7 +13,8 @@ import {
   type MockTest,
   type ReadingSet,
 } from '../data/mockTests'
-import { correctWriting, gradeInterview, type InterviewFeedback, type WritingFeedback } from '../ai/tasks'
+import { sameWords, swappedOk } from '../lib/writing'
+import { correctWriting, gradeInterview, judgeSentence, type InterviewFeedback, type WritingFeedback } from '../ai/tasks'
 import { gradeDictation } from '../lib/dictation'
 import { logSession } from '../lib/log'
 import { getSettings } from '../lib/settings'
@@ -779,9 +780,22 @@ function WritingSection({ test, onDone }: { test: MockTest; onDone: (r: SectionR
     const buildRes = w.build.map((b, k) => {
       const pool = [...b.chunks, ...(b.extra ? [b.extra] : [])]
       const user = build[k].map((i) => pool[i]).join(' ')
-      const ok = user === b.chunks.join(' ')
+      const ok = user === b.chunks.join(' ') || swappedOk(user, b.chunks.join(' '))
       return { b, ok, user }
     })
+    // 같은 덩어리를 다 썼는데 순서만 다른 답은 AI에게 맞는 문장인지 물어본다
+    if ((await getSettings()).geminiKey)
+      await Promise.all(
+        buildRes.map(async (r) => {
+          if (r.ok || !sameWords(r.user, r.b.chunks.join(' '))) return
+          try {
+            const j = await judgeSentence(r.b.context, buildAnswer(r.b), `${r.b.before ? r.b.before + ' ' : ''}${r.user}${/^[.?!]/.test(r.b.after) ? r.b.after : ' ' + r.b.after}`)
+            r.ok = j.ok
+          } catch {
+            /* AI 확인 실패 시 원래 채점 유지 */
+          }
+        }),
+      )
     const bc = buildRes.filter((x) => x.ok).length
 
     let fe: WritingFeedback | null = null

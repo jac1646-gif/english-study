@@ -47,3 +47,36 @@ export function sentenceRateFrom(sessions: { activity: string; correct?: number;
   }
   return { rate: t >= 20 ? c / t : null, total: t }
 }
+
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[‘’]/g, "'")
+    .replace(/[.!?,]/g, '')
+    .split(/\s+/)
+    .filter(Boolean)
+
+/** 정답과 같은 단어를 모두 썼는지 (순서만 다름) */
+export function sameWords(user: string, answer: string): boolean {
+  const a = norm(user).sort().join(' ')
+  return a === norm(answer).sort().join(' ')
+}
+
+/**
+ * and/or 앞뒤를 바꾼 것처럼 순서만 달라도 뜻이 같은 문장이면 맞게 친다.
+ * 예: "cereal and a banana" ↔ "a banana and cereal"
+ */
+export function swappedOk(user: string, answer: string): boolean {
+  const u = norm(user).join(' ')
+  const w = norm(answer)
+  if (!sameWords(user, answer)) return false
+  for (let k = 0; k < w.length; k++) {
+    if (w[k] !== 'and' && w[k] !== 'or') continue
+    for (let a = 0; a < k; a++)
+      for (let b = k + 1; b < w.length; b++) {
+        const t = [...w.slice(0, a), ...w.slice(k + 1, b + 1), w[k], ...w.slice(a, k), ...w.slice(b + 1)]
+        if (t.join(' ') === u) return true
+      }
+  }
+  return false
+}

@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { SentenceItem } from '../db/db'
 import { shuffle } from '../lib/questions'
 import { sameAnswer, speak } from '../lib/speech'
-import { sentenceParts } from '../lib/writing'
+import { sameWords, sentenceParts, swappedOk } from '../lib/writing'
+import { judgeSentence } from '../ai/tasks'
+import { getSettings } from '../lib/settings'
 
 /** 문장 만들기 한 문제: 단어 카드를 눌러 순서대로 놓는다 */
 export function BuildSentenceCard({
@@ -23,11 +25,18 @@ export function BuildSentenceCard({
   )
   const [placed, setPlaced] = useState<number[]>([])
   const [result, setResult] = useState<null | boolean>(null)
+  /** 정답과 순서는 다르지만 맞게 친 경우의 설명 */
+  const [alt, setAlt] = useState<string | null>(null)
+  /** 틀렸을 때 AI가 알려 준 이유 */
+  const [why, setWhy] = useState<string | null>(null)
+  const [judging, setJudging] = useState(false)
   const nextRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     setPlaced([])
     setResult(null)
+    setAlt(null)
+    setWhy(null)
   }, [item])
 
   useEffect(() => {
@@ -45,11 +54,30 @@ export function BuildSentenceCard({
     if (result != null) return
     setPlaced(placed.filter((x) => x !== i))
   }
-  function check() {
-    if (placed.length === 0) return
-    const ok = sameAnswer(user, item.answer)
+  async function check() {
+    if (placed.length === 0 || judging) return
+    let ok = sameAnswer(user, item.answer)
+    if (!ok && swappedOk(user, item.answer)) {
+      ok = true
+      setAlt('정답과 순서만 다르고 뜻이 같은 문장이에요.')
+    }
+    // 같은 단어를 다 썼는데 순서만 다르면 AI에게 맞는 문장인지 물어본다
+    if (!ok && sameWords(user, item.answer) && (await getSettings()).geminiKey) {
+      setJudging(true)
+      try {
+        const j = await judgeSentence(item.context, item.answer, user)
+        if (j.ok) {
+          ok = true
+          setAlt(j.why || '정답과 순서는 다르지만 맞는 문장이에요.')
+        } else setWhy(j.why)
+      } catch {
+        // AI 확인이 안 되면 원래대로 채점
+      } finally {
+        setJudging(false)
+      }
+    }
     setResult(ok)
-    if (ok) speak(item.answer, 0.9)
+    if (ok) speak(user, 0.9)
   }
 
   return (
@@ -96,8 +124,8 @@ export function BuildSentenceCard({
       </div>
       {result == null ? (
         <div className="row">
-          <button className="btn" onClick={check} disabled={placed.length === 0}>
-            확인하기
+          <button className="btn" onClick={check} disabled={placed.length === 0 || judging}>
+            {judging ? 'AI가 확인하는 중…' : '확인하기'}
           </button>
           <button className="btn ghost" onClick={() => setPlaced([])} disabled={placed.length === 0}>
             다시 놓기
@@ -111,8 +139,15 @@ export function BuildSentenceCard({
               내 문장: <span className="bad-text">{user}</span>
             </div>
           )}
+          {!result && why && <div className="small">🤖 {why}</div>}
+          {result && alt && (
+            <div>
+              내 문장: <b>{user}</b>
+              <div className="small">👍 {alt}</div>
+            </div>
+          )}
           <div>
-            정답: <b>{item.answer}</b>
+            {result && alt ? '모범 정답' : '정답'}: <b>{item.answer}</b>
             <button className="icon-btn" onClick={() => speak(item.answer)} title="듣기">
               🔊
             </button>

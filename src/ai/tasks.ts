@@ -340,3 +340,26 @@ JSON 형식: {"score":3,"summary":"...","answers":[{"question":"...","said":"...
     tips: out.tips ?? [],
   }
 }
+
+/** 문장 만들기: 정답과 순서가 다른 문장도 맞는지 AI가 판정 */
+export async function judgeSentence(
+  context: string,
+  answer: string,
+  user: string,
+): Promise<{ ok: boolean; why: string }> {
+  const p = await getProvider()
+  const out = await generateJson<{ ok: boolean; why: string }>(
+    p,
+    `영어 "문장 만들기" 문제야. 학생이 단어 카드를 늘어놓아 대답 문장을 만들었어.
+상대방의 말: ${context}
+모범 정답: ${answer}
+학생의 문장: ${user}
+
+학생의 문장이 문법적으로 맞고, 원어민이 자연스럽다고 느끼며, 상대방의 말에 대한 대답으로 모범 정답과 거의 같은 뜻이면 ok=true.
+단어 순서가 어색하거나 문법이 틀리거나 뜻이 달라지면 ok=false. 애매하면 false.
+why: 왜 그런지 한국어 한 문장.
+JSON 형식: {"ok":true,"why":"..."}`,
+    SYSTEM,
+  )
+  return { ok: out.ok === true, why: String(out.why ?? '') }
+}
