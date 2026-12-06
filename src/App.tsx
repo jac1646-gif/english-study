@@ -176,7 +176,62 @@ export default function App() {
         <Ticker />
         <main className="content">{page}</main>
       </div>
+      <MobileNav current={loc.route} />
     </div>
+  )
+}
+
+/** 휴대폰 화면: 아래 탭 막대 + "전체 메뉴" 시트 */
+const TABS: Route[] = ['home', 'review', 'test', 'listening']
+function MobileNav({ current }: { current: Route }) {
+  const [open, setOpen] = useState(false)
+  // 다른 화면으로 가면 시트를 닫는다
+  useEffect(() => {
+    setOpen(false)
+  }, [current])
+  const inTabs = TABS.includes(current)
+  return (
+    <>
+      {open && (
+        <div className="msheet-bg" onClick={() => setOpen(false)}>
+          <div className="msheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="전체 메뉴">
+            <div className="msheet-head">
+              <b>전체 메뉴</b>
+              <button className="btn ghost small-btn" onClick={() => setOpen(false)}>
+                닫기
+              </button>
+            </div>
+            <div className="msheet-grid">
+              {NAV.map((n) => (
+                <a key={n.route} href={`#/${n.route}`} className={current === n.route ? 'active' : ''} onClick={() => setOpen(false)}>
+                  <NavIcon name={n.icon} />
+                  <span>{n.label}</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      <nav className="mnav" aria-label="메뉴">
+        {TABS.map((r) => {
+          const n = NAV.find((x) => x.route === r)!
+          return (
+            <a key={r} href={`#/${r}`} className={current === r && !open ? 'active' : ''}>
+              <NavIcon name={n.icon} />
+              <span>{n.label.replace('오늘의 ', '')}</span>
+            </a>
+          )
+        })}
+        <button className={open || !inTabs ? 'active' : ''} onClick={() => setOpen(!open)}>
+          <span className="mnav-burger" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+          <span>{!inTabs && !open ? NAV.find((x) => x.route === current)?.label.replace('오늘의 ', '') : '전체 메뉴'}</span>
+        </button>
+      </nav>
+    </>
   )
 }
 

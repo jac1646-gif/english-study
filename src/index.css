@@ -728,3 +728,85 @@ tr.selected td { background: #fff6cf; }
 .mock-mytext { white-space: pre-wrap; background: #fff; border: 1.5px solid #ddd; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
 .mock-summary { list-style: none; padding: 0; display: grid; gap: 6px; font-size: 17px; }
 .mock-past summary { cursor: pointer; font-weight: 800; }
+
+/* ═════════ 휴대폰 화면 ═════════ */
+.mnav, .msheet-bg { display: none; }
+@media (max-width: 760px) {
+  html { -webkit-text-size-adjust: 100%; }
+  body { -webkit-tap-highlight-color: transparent; }
+  /* 위쪽 가로 메뉴 대신 아래 탭 막대 */
+  .sidebar, .open-menu { display: none !important; }
+  .layout.collapsed .ticker { padding-left: 0; }
+  .content { padding: 12px 16px calc(96px + env(safe-area-inset-bottom)); }
+  .ticker { font-size: 14px; padding: 8px 44px 0 0; }
+
+  .mnav {
+    display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    background: #fff; border-top: 2.5px solid var(--ink);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    box-shadow: 0 -4px 0 rgba(0,0,0,.04);
+  }
+  .mnav a, .mnav button {
+    flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px;
+    padding: 2px 2px 4px; border: none; background: none; border-radius: 14px;
+    font: 800 11px/1.2 var(--body); color: #5a5566; text-decoration: none; cursor: pointer;
+  }
+  .mnav span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .mnav .nav-doodle { width: 34px; height: 34px; transform: scale(.85); }
+  .mnav .active { color: var(--ink); background: #fff3c4; }
+  .mnav-burger { width: 34px; height: 34px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; }
+  .mnav-burger i { display: block; width: 20px; height: 2.5px; border-radius: 2px; background: var(--ink); }
+
+  .msheet-bg {
+    display: block; position: fixed; inset: 0; z-index: 39; background: rgba(20,18,30,.35);
+    animation: sheet-fade .15s ease;
+  }
+  .msheet {
+    position: absolute; left: 0; right: 0; bottom: 0; max-height: 82vh; overflow-y: auto;
+    background: #fff; border-top: 2.5px solid var(--ink); border-radius: 22px 22px 0 0;
+    padding: 14px 14px calc(84px + env(safe-area-inset-bottom));
+    animation: sheet-up .2s ease;
+  }
+  .msheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 16px; }
+  .msheet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .msheet-grid a {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px; min-height: 52px;
+    border: 1.5px solid var(--ink); border-radius: 14px; color: var(--ink); text-decoration: none; font-weight: 800; font-size: 14px; background: #fff;
+  }
+  .msheet-grid a.active { background: var(--btn-yellow); }
+  .msheet-grid .nav-doodle { width: 34px; height: 34px; }
+
+  /* 볼륨 버튼은 오른쪽 위 구석에 */
+  .vol, .vol.with-menu-btn { left: auto; right: 12px; top: 8px; height: 28px; width: 28px; }
+  .vol:hover, .vol:focus-within { width: 160px; }
+
+  /* 글자·여백 */
+  h1 { font-size: 30px; }
+  .card { padding-left: 16px; padding-right: 16px; }
+  .hero .sparkle { display: none; }
+  .window > h2:first-child, .card h2 { font-size: 19px; }
+  .hero { padding: 22px 18px; }
+  .hero-title { font-size: 36px; }
+  .hero .pill { font-size: 12px; }
+
+  /* 아이폰에서 입력할 때 화면이 확대되지 않도록 16px 이상 */
+  input, textarea, select { font-size: 16px !important; }
+
+  /* 누르기 쉬운 크기 */
+  .btn { min-height: 44px; }
+  .btn.small-btn, .small-btn { min-height: 36px; }
+  .row { flex-wrap: wrap; }
+  .btn.big { width: 100%; justify-content: center; }
+  .seg { flex-wrap: wrap; }
+
+  /* 단어장 표: 정답률 칸을 숨겨 뜻 칸을 넓게 */
+  .table.words th:nth-child(5), .table.words td:nth-child(5) { display: none; }
+  .table.words td, .table.words th { padding-left: 6px; padding-right: 6px; }
+  .table.words td:nth-child(3) { word-break: keep-all; min-width: 70px; }
+
+  /* 표·긴 내용은 가로로 넘치지 않게 */
+  .table { display: block; overflow-x: auto; }
+  img, svg { max-width: 100%; }
+}
+@keyframes sheet-up { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
+@keyframes sheet-fade { from { opacity: 0; } to { opacity: 1; } }
