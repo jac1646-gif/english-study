@@ -5,7 +5,8 @@
 
 interface RecResult {
   isFinal: boolean
-  0: { transcript: string }
+  length: number
+  [i: number]: { transcript: string }
 }
 interface RecEvent {
   resultIndex: number
@@ -15,6 +16,7 @@ interface Rec {
   lang: string
   continuous: boolean
   interimResults: boolean
+  maxAlternatives: number
   onresult: ((e: RecEvent) => void) | null
   onerror: ((e: { error: string }) => void) | null
   onend: (() => void) | null
@@ -54,6 +56,8 @@ export function listen(opts: {
   continuous?: boolean
   /** true면 잠깐 멈춰도 끝나지 않고, stop()을 부를 때까지(최대 60초) 계속 듣는다 */
   untilStop?: boolean
+  /** 말해야 할 문장. 주면 음성 인식 후보 여러 개 중 이 문장에 가장 가까운 것을 고른다 */
+  expected?: string
   onText: (finalText: string, interim: string) => void
   onEnd: (finalText: string) => void
   onError?: (msg: string) => void
@@ -75,12 +79,28 @@ export function listen(opts: {
   let restarting = false
   const startedAt = Date.now()
   const isMine = () => sessionId === myId
+  // 후보 중 말해야 할 문장의 단어를 가장 많이 담은 것
+  const want = new Set((opts.expected ?? '').toLowerCase().match(/[a-z0-9']+/g) ?? [])
+  const pick = (res: RecResult): string => {
+    if (!want.size || res.length < 2) return res[0].transcript
+    let best = res[0].transcript
+    let bestScore = -1
+    for (let k = 0; k < res.length; k++) {
+      const words = res[k].transcript.toLowerCase().match(/[a-z0-9']+/g) ?? []
+      const score = words.filter((w) => want.has(w)).length - words.filter((w) => !want.has(w)).length * 0.5
+      if (score > bestScore) {
+        bestScore = score
+        best = res[k].transcript
+      }
+    }
+    return best
+  }
   r.onresult = (e) => {
     if (!isMine()) return
     let interim = ''
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const res = e.results[i]
-      if (res.isFinal) finalText = (finalText + ' ' + res[0].transcript).trim()
+      if (res.isFinal) finalText = (finalText + ' ' + pick(res)).trim()
       else interim += res[0].transcript
     }
     opts.onText(finalText, interim.trim())
@@ -123,6 +143,7 @@ export function listen(opts: {
     r.lang = 'en-US'
     r.continuous = opts.continuous ?? opts.untilStop ?? false
     r.interimResults = true
+    r.maxAlternatives = opts.expected ? 5 : 1
     try {
       r.start()
       running = true

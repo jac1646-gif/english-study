@@ -6,7 +6,8 @@ import { shuffle } from '../lib/questions'
 import { getSettings } from '../lib/settings'
 import { sameAnswer, speak } from '../lib/speech'
 import { MODEL_CATEGORY } from '../lib/srs'
-import { listen, sttSupported } from '../lib/stt'
+import { sttSupported } from '../lib/stt'
+import { AttemptView, CheckingNote, useSpeakCheck, type Attempt } from './SpeakCheck'
 import { sentenceParts, swappedOk } from '../lib/writing'
 import { REPEAT_PASS } from './RepeatCard'
 
@@ -342,71 +343,43 @@ function SpeakStep({
   onSwitch: () => void
 }) {
   const [tries, setTries] = useState(0)
-  const [recording, setRecording] = useState(false)
-  const [live, setLive] = useState('')
-  const [err, setErr] = useState<string | null>(null)
-  const [last, setLast] = useState<{ said: string; r: DictationResult } | null>(null)
-  const best = useRef<{ said: string; r: DictationResult } | null>(null)
-  const rec = useRef<{ stop: () => void } | null>(null)
-  useEffect(() => () => rec.current?.stop(), [])
-
-  function start() {
-    setErr(null)
-    setLive('')
-    setRecording(true)
-    if ('speechSynthesis' in window) speechSynthesis.cancel()
-    rec.current = listen({
-      untilStop: true,
-      onText: (f, i) => setLive((f + ' ' + i).trim()),
-      onError: setErr,
-      onEnd: (said) => {
-        setRecording(false)
-        rec.current = null
-        if (!said.trim()) return
-        const r = gradeDictation(en, said)
-        const cur = { said, r }
-        setLast(cur)
-        if (!best.current || r.accuracy > best.current.r.accuracy) best.current = cur
-        const n = tries + 1
-        setTries(n)
-        if (r.accuracy >= REPEAT_PASS) onResult(true, said)
-        else if (n >= MAX_TRIES) onResult(false, best.current.said)
-      },
-    })
-  }
+  const best = useRef<Attempt | null>(null)
+  const sc = useSpeakCheck(en, REPEAT_PASS, (a) => {
+    if (!best.current || (a.ok && !best.current.ok) || a.r.accuracy > best.current.r.accuracy) best.current = a
+    const n = tries + 1
+    setTries(n)
+    if (a.ok) onResult(true, a.said)
+    else if (n >= MAX_TRIES) onResult(false, best.current.said)
+  })
 
   return (
     <>
       <p className="muted small">
-        영어로 소리 내어 말하세요. 단어 {Math.round(REPEAT_PASS * 100)}% 이상 맞으면 통과, 기회는 {MAX_TRIES}번이에요.
+        영어로 소리 내어 말하고, 다 말하면 버튼을 누르세요. 단어 {Math.round(REPEAT_PASS * 100)}% 이상 맞으면 통과, 기회는 {MAX_TRIES}번이에요.
       </p>
-      {!locked && (
+      {!locked && !sc.checking && (
         <div className="mic-row">
-          {recording ? (
-            <button className="mic-btn on" onClick={() => rec.current?.stop()}>
+          {sc.recording ? (
+            <button className="mic-btn on" onClick={sc.stop}>
               <span className="mic-dot" /> 다 말했어요
             </button>
           ) : (
-            <button className="mic-btn" onClick={start}>
+            <button className="mic-btn" onClick={sc.start}>
               🎤 {tries === 0 ? '말하기' : '다시 말하기'}
             </button>
           )}
           <span className="muted small">남은 기회 {MAX_TRIES - tries}번</span>
-          {!recording && (
+          {!sc.recording && (
             <button className="btn ghost small-btn" onClick={onSwitch}>
               마이크가 안 돼요 → 쓰기로 풀기
             </button>
           )}
         </div>
       )}
-      {recording && <div className="live-text">{live || '듣는 중… 말해 보세요'}</div>}
-      {err && <div className="bad-text small">{err}</div>}
-      {last && !recording && (
-        <div className="small">
-          내가 말한 것: <i>{last.said}</i> <span className="muted">· 맞은 단어 {Math.round(last.r.accuracy * 100)}%</span>
-          {!locked && <Diff r={last.r} />}
-        </div>
-      )}
+      {sc.recording && <div className="live-text">{sc.live || '듣는 중… 다 말하면 버튼을 누르세요'}</div>}
+      {sc.checking && <CheckingNote />}
+      {sc.err && <div className="bad-text small">{sc.err}</div>}
+      {sc.last && !sc.recording && !sc.checking && <AttemptView a={sc.last} pass={REPEAT_PASS} showDiff={locked} />}
     </>
   )
 }

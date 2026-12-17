@@ -6,7 +6,7 @@
 export interface AIProvider {
   readonly name: string
   /** 프롬프트를 보내고 텍스트 답을 받는다. json=true면 JSON 문자열을 요청한다. */
-  generate(prompt: string, opts?: { json?: boolean; system?: string }): Promise<string>
+  generate(prompt: string, opts?: { json?: boolean; system?: string; audio?: { mime: string; base64: string } }): Promise<string>
 }
 
 export class AIError extends Error {}
@@ -15,8 +15,9 @@ export async function generateJson<T>(
   p: AIProvider,
   prompt: string,
   system?: string,
+  audio?: { mime: string; base64: string },
 ): Promise<T> {
-  const text = await p.generate(prompt, { json: true, system })
+  const text = await p.generate(prompt, { json: true, system, audio })
   try {
     return JSON.parse(text) as T
   } catch {

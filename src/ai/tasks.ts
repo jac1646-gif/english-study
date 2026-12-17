@@ -379,3 +379,49 @@ JSON 형식: {"sentences":[{"en":"...","ko":"..."}]}`,
   if (list.length === 0) throw new Error('번역을 받지 못했어요.')
   return list
 }
+
+export interface PronWord {
+  word: string
+  /** 왜 잘못 들렸는지 */
+  issue: string
+  /** 어떻게 발음해야 하는지 */
+  how: string
+}
+export interface PronFeedback {
+  /** 원어민이 듣기에 문장을 제대로 말했는지 */
+  ok: boolean
+  /** AI가 들은 문장 */
+  heard: string
+  words: PronWord[]
+  tip: string
+}
+
+/** 녹음한 목소리를 직접 들어 보고 문장을 제대로 말했는지 판단하고 발음을 교정해 준다 */
+export async function checkPronunciation(target: string, wavBase64: string, sttHeard: string): Promise<PronFeedback> {
+  const p = await getProvider()
+  const out = await generateJson<Partial<PronFeedback>>(
+    p,
+    `첨부한 음성은 한국인 영어 초보 학습자가 아래 영어 문장을 소리 내어 말한 녹음이야.
+말해야 하는 문장: ${target}
+브라우저 음성 인식이 알아들은 글: ${sttHeard || '(못 알아들음)'}
+
+녹음을 직접 잘 듣고 판단해 줘.
+- heard: 학습자가 실제로 말한 것을 들리는 그대로 영어로 적기.
+- ok: 한국어 억양이 조금 있어도 원어민이 문장의 단어를 거의 다(80% 이상) 알아들을 수 있으면 true. 단어를 빼먹었거나 다른 단어로 들리면 false. 음성 인식이 틀렸을 뿐 실제로는 잘 말했다면 true.
+- words: 발음이 틀렸거나 다른 단어처럼 들린 단어만(최대 4개, 없으면 빈 배열). 각각
+  word: 그 영어 단어,
+  issue: 왜 잘못 들렸는지 한국어로 구체적으로 (예: "r을 혀끝으로 입천장을 쳐서 l처럼 들렸어요", "끝소리 d를 빼서 went가 wen처럼 들렸어요", "f를 ㅍ처럼 두 입술로 내서 p처럼 들렸어요", "강세를 앞에 두지 않아 다른 단어처럼 들렸어요"),
+  how: 어떻게 소리 내야 하는지 한국어로 (입 모양·혀 위치·강세. 대략의 한글 소리 표기와 강세 음절 대문자 표시, 예: "re-CORD: 입술을 둥글게 오므리고 혀끝은 어디에도 닿지 않게 '뤼-코-ㄹ드', 두 번째 음절을 세게").
+- tip: 전체 발음에 대한 짧은 조언 한국어 한두 문장 (잘했으면 칭찬).
+녹음이 비어 있거나 거의 안 들리면 ok=false, tip에 마이크를 가까이 하라고 써.
+JSON 형식: {"ok":true,"heard":"...","words":[{"word":"...","issue":"...","how":"..."}],"tip":"..."}`,
+    SYSTEM,
+    { mime: 'audio/wav', base64: wavBase64 },
+  )
+  return {
+    ok: out.ok === true,
+    heard: String(out.heard ?? ''),
+    words: (out.words ?? []).filter((w) => w && w.word).slice(0, 4).map((w) => ({ word: String(w.word), issue: String(w.issue ?? ''), how: String(w.how ?? '') })),
+    tip: String(out.tip ?? ''),
+  }
+}

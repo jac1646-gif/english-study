@@ -837,3 +837,9 @@ tr.selected td { background: #fff6cf; }
   .rank-streak { display: none; }
 }
 @media (max-width: 760px) { .table th { white-space: nowrap; } }
+
+/* 발음 교정 */
+.pron-box { margin-top: 8px; width: 100%; box-sizing: border-box; background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 10px 14px; display: grid; gap: 8px; }
+.pron-word { border-top: 1.5px dashed #c9c3b3; padding-top: 8px; display: grid; gap: 3px; }
+.pron-head { display: flex; align-items: center; gap: 6px; font-size: 18px; }
+.my-voice { margin-left: 8px; }

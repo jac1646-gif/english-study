@@ -100,10 +100,12 @@ export class GeminiProvider implements AIProvider {
 
   async generate(
     prompt: string,
-    opts: { json?: boolean; system?: string } = {},
+    opts: { json?: boolean; system?: string; audio?: { mime: string; base64: string } } = {},
   ): Promise<string> {
+    const parts: unknown[] = [{ text: prompt }]
+    if (opts.audio) parts.unshift({ inlineData: { mimeType: opts.audio.mime, data: opts.audio.base64 } })
     const body: Record<string, unknown> = {
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      contents: [{ role: 'user', parts }],
       generationConfig: opts.json ? { responseMimeType: 'application/json' } : {},
     }
     if (opts.system) body.systemInstruction = { parts: [{ text: opts.system }] }

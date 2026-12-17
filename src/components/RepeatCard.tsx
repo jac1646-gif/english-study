@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { AttemptView, CheckingNote, useSpeakCheck, type Attempt } from './SpeakCheck'
 import type { ListenItem } from '../db/db'
-import { gradeDictation, type DictationResult } from '../lib/dictation'
+import { type DictationResult } from '../lib/dictation'
 import { speak, type Accent } from '../lib/speech'
-import { listen, sttSupported } from '../lib/stt'
+import { sttSupported } from '../lib/stt'
 
 /** 통과 기준: 단어 80% 이상 인식 */
 export const REPEAT_PASS = 0.8
@@ -24,45 +25,20 @@ export function RepeatCard({
 }) {
   const stt = sttSupported()
   const [tries, setTries] = useState(0)
-  const [recording, setRecording] = useState(false)
-  const [live, setLive] = useState('')
-  const [err, setErr] = useState<string | null>(null)
-  const [best, setBest] = useState<{ said: string; r: DictationResult } | null>(null)
-  const [last, setLast] = useState<{ said: string; r: DictationResult } | null>(null)
+  const [best, setBest] = useState<Attempt | null>(null)
   const [showText, setShowText] = useState(false)
-  const rec = useRef<{ stop: () => void } | null>(null)
+  const sc = useSpeakCheck(item.text, REPEAT_PASS, (a) => {
+    setTries((n) => n + 1)
+    setBest((b) => (!b || (a.ok && !b.ok) || (a.ok === b.ok && a.r.accuracy > b.r.accuracy) ? a : b))
+  })
+  const recording = sc.recording
 
   useEffect(() => {
     const t = setTimeout(() => speak(item.text, 0.9, accent), 300)
-    return () => {
-      clearTimeout(t)
-      rec.current?.stop()
-    }
+    return () => clearTimeout(t)
   }, [item, accent])
 
-  function start() {
-    setErr(null)
-    setLive('')
-    setRecording(true)
-    if ('speechSynthesis' in window) speechSynthesis.cancel()
-    rec.current = listen({
-      untilStop: true,
-      onText: (f, i) => setLive((f + ' ' + i).trim()),
-      onError: setErr,
-      onEnd: (said) => {
-        setRecording(false)
-        rec.current = null
-        if (!said.trim()) return
-        const r = gradeDictation(item.text, said)
-        const cur = { said, r }
-        setLast(cur)
-        setTries((n) => n + 1)
-        setBest((b) => (!b || r.accuracy > b.r.accuracy ? cur : b))
-      },
-    })
-  }
-
-  const passed = best != null && best.r.accuracy >= REPEAT_PASS
+  const passed = best != null && best.ok
   const finished = passed || tries >= MAX_TRIES
 
   return (
@@ -97,51 +73,28 @@ export function RepeatCard({
 
       {stt ? (
         <>
-          {!finished && (
+          {!finished && !sc.checking && (
             <div className="mic-row">
               {recording ? (
-                <button className="mic-btn on" onClick={() => rec.current?.stop()}>
+                <button className="mic-btn on" onClick={sc.stop}>
                   <span className="mic-dot" /> 다 말했어요
                 </button>
               ) : (
-                <button className="mic-btn" onClick={start}>
+                <button className="mic-btn" onClick={sc.start}>
                   🎤 {tries === 0 ? '말하기' : '다시 말하기'}
                 </button>
               )}
-              <span className="muted small">
-                남은 기회 {MAX_TRIES - tries}번
-              </span>
+              <span className="muted small">남은 기회 {MAX_TRIES - tries}번</span>
             </div>
           )}
-          {recording && <div className="live-text">{live || '듣는 중… 말해 보세요'}</div>}
-          {err && <div className="bad-text small">{err}</div>}
-          {last && !recording && (
-            <div className={`feedback ${last.r.accuracy >= REPEAT_PASS ? 'ok' : 'no'}`}>
-              <div className="dict-score">
-                {last.r.accuracy >= REPEAT_PASS ? '통과! 🎉' : '조금만 더!'}
-                <span className="muted"> · 알아들은 단어 {Math.round(last.r.accuracy * 100)}%</span>
-              </div>
-              <div className="dict-tokens">
-                {last.r.tokens.map((t, i) => (
-                  <span key={i} className={t.status === 'ok' ? 'tok-ok' : 'tok-miss'}>
-                    {t.word}
-                  </span>
-                ))}
-              </div>
-              <div className="small">
-                내가 말한 것: <i>{last.said}</i>
-              </div>
-              {last.r.accuracy < 1 && (
-                <div className="muted small">
-                  <span className="tok-miss inline">빨간 단어</span>는 컴퓨터가 알아듣지 못한 단어예요. 그 단어를 또박또박 말해 보세요.
-                </div>
-              )}
-              {finished && (
-                <button className="btn" onClick={() => onDone(passed, best!.said, best!.r)}>
-                  다음 →
-                </button>
-              )}
-            </div>
+          {recording && <div className="live-text">{sc.live || '듣는 중… 다 말하면 버튼을 누르세요'}</div>}
+          {sc.checking && <CheckingNote />}
+          {sc.err && <div className="bad-text small">{sc.err}</div>}
+          {sc.last && !recording && !sc.checking && <AttemptView a={sc.last} pass={REPEAT_PASS} />}
+          {finished && !sc.checking && (
+            <button className="btn" onClick={() => onDone(passed, best!.said, best!.r)}>
+              다음 →
+            </button>
           )}
         </>
       ) : (

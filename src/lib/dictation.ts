@@ -16,11 +16,17 @@ export interface DictationResult {
   accuracy: number
 }
 
+const NUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty']
+/** 음성 인식이 숫자·다른 철자로 적는 경우를 같게 본다 */
+const SAME: Record<string, string> = { okay: 'ok', mr: 'mister', mrs: 'missus', '&': 'and' }
+
 function norm(w: string): string {
-  return w
+  const n = w
     .toLowerCase()
     .replace(/[‘’`]/g, "'")
-    .replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, '')
+    .replace(/^[^a-z0-9'&]+|[^a-z0-9'&]+$/g, '')
+  if (/^\d+$/.test(n) && +n <= 20) return NUM[+n]
+  return SAME[n] ?? n
 }
 
 export function splitWords(s: string): string[] {
