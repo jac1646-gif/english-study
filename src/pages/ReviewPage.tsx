@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type ListenItem, type Mistake, type MistakeKind, type SentenceItem } from '../db/db'
 import { BuildSentenceCard } from '../components/BuildSentenceCard'
-import { RepeatCard } from '../components/RepeatCard'
+import { RecallCard } from '../components/RecallCard'
 import { DictationCard, ResponseCard } from '../components/ListeningCards'
 import { go } from '../App'
 import { QuestionCard } from '../components/QuestionCard'
@@ -145,8 +145,8 @@ function ReviewSession() {
         <QuestionCard q={it.q} onDone={onAnswer} index={idx} total={items.length} />
       ) : it.li && it.m.kind === 'dictation' ? (
         <DictationCard key={it.m.id} item={it.li} accent="US" index={idx} total={items.length} onDone={(ok, u) => onAnswer(ok, u)} />
-      ) : it.li && it.m.kind === 'repeat' ? (
-        <RepeatCard key={it.m.id} item={it.li} index={idx} total={items.length} onDone={(ok, u) => onAnswer(ok, u)} />
+      ) : it.m.kind === 'repeat' || it.m.kind === 'conversation' || (it.m.kind === 'writing' && it.m.category === MODEL_CATEGORY) ? (
+        <RecallCard key={it.m.id} m={it.m} li={it.li} index={idx} total={items.length} onDone={onAnswer} />
       ) : it.si ? (
         <BuildSentenceCard key={it.m.id} item={it.si} index={idx} total={items.length} onDone={onAnswer} />
       ) : it.li && it.m.kind === 'response' ? (

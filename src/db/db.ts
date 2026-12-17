@@ -64,6 +64,8 @@ export interface Mistake {
   wrongCount: number
   graduated: 0 | 1
   lastReviewedAt?: number
+  /** 복습 문제용: 정답을 문장별로 나눈 영어와 한국어 해석 (처음 복습할 때 AI로 만들어 저장) */
+  steps?: { en: string; ko: string }[]
 }
 
 export type Activity =

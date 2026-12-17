@@ -363,3 +363,19 @@ JSON 형식: {"ok":true,"why":"..."}`,
   )
   return { ok: out.ok === true, why: String(out.why ?? '') }
 }
+
+/** 복습용: 영어 글을 문장 단위로 나누고 각 문장을 자연스러운 한국어로 옮긴다 */
+export async function translateSentences(text: string): Promise<{ en: string; ko: string }[]> {
+  const p = await getProvider()
+  const out = await generateJson<{ sentences: { en: string; ko: string }[] }>(
+    p,
+    `다음 영어 글을 문장 단위로 나누고, 각 문장을 한국인 영어 초보가 보고 영어로 다시 말해 볼 수 있도록 자연스러운 한국어로 번역해 줘.
+영어 문장(en)은 원문 그대로 한 글자도 바꾸지 마. 문장을 합치거나 빼지 마.
+글: ${text}
+JSON 형식: {"sentences":[{"en":"...","ko":"..."}]}`,
+    SYSTEM,
+  )
+  const list = (out.sentences ?? []).filter((s) => s && s.en && s.ko).map((s) => ({ en: String(s.en).trim(), ko: String(s.ko).trim() }))
+  if (list.length === 0) throw new Error('번역을 받지 못했어요.')
+  return list
+}
