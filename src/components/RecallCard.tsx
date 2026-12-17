@@ -356,6 +356,7 @@ function SpeakStep({
     setRecording(true)
     if ('speechSynthesis' in window) speechSynthesis.cancel()
     rec.current = listen({
+      untilStop: true,
       onText: (f, i) => setLive((f + ' ' + i).trim()),
       onError: setErr,
       onEnd: (said) => {

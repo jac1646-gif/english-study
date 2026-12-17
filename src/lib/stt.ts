@@ -52,6 +52,8 @@ const ERR_KO: Record<string, string> = {
  */
 export function listen(opts: {
   continuous?: boolean
+  /** true면 잠깐 멈춰도 끝나지 않고, stop()을 부를 때까지(최대 60초) 계속 듣는다 */
+  untilStop?: boolean
   onText: (finalText: string, interim: string) => void
   onEnd: (finalText: string) => void
   onError?: (msg: string) => void
@@ -68,6 +70,9 @@ export function listen(opts: {
   const myId = ++sessionId
   let finalText = ''
   let stopped = false
+  let userStopped = false
+  let fatal = false
+  const startedAt = Date.now()
   const isMine = () => sessionId === myId
   r.onresult = (e) => {
     if (!isMine()) return
@@ -81,6 +86,10 @@ export function listen(opts: {
   }
   r.onerror = (e) => {
     if (!isMine() || e.error === 'aborted') return
+    if (opts.untilStop) {
+      if (e.error === 'no-speech') return
+      fatal = true
+    }
     opts.onError?.(ERR_KO[e.error] ?? `음성 인식 오류 (${e.error})`)
   }
   r.onend = () => {
@@ -92,12 +101,17 @@ export function listen(opts: {
       return
     }
     if (stopped || !isMine()) return
+    // 말을 잠깐 멈춰서 브라우저가 끝낸 경우: 사용자가 '다 말했어요'를 누를 때까지 다시 듣는다
+    if (opts.untilStop && !userStopped && !fatal && Date.now() - startedAt < 60000) {
+      begin()
+      return
+    }
     stopped = true
     opts.onEnd(finalText)
   }
   const begin = () => {
     r.lang = 'en-US'
-    r.continuous = opts.continuous ?? false
+    r.continuous = opts.continuous ?? opts.untilStop ?? false
     r.interimResults = true
     try {
       r.start()
@@ -118,6 +132,7 @@ export function listen(opts: {
   return {
     stop: () => {
       if (!isMine()) return
+      userStopped = true
       try {
         r.stop()
       } catch {
