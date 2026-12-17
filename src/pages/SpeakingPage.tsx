@@ -19,6 +19,14 @@ import { repeatRateFrom } from '../lib/speakingRate'
 type Tab = 'repeat' | 'interview'
 const REPEAT_COUNT = 7
 
+/** 따라 말하기 발음: 기본은 미국 발음만 */
+type SpeakAccent = 'US' | 'UK' | 'mix'
+const ACCENT_KEY = 'speakAccent'
+function savedAccent(): SpeakAccent {
+  const v = localStorage.getItem(ACCENT_KEY)
+  return v === 'UK' || v === 'mix' ? v : 'US'
+}
+
 export function SpeakingPage({ initialTab }: { initialTab?: string }) {
   const [tab, setTab] = useState<Tab>(initialTab === 'interview' ? 'interview' : 'repeat')
   const [repeatRun, setRepeatRun] = useState<{ items: ListenItem[]; accents: Accent[] } | null>(null)
@@ -29,7 +37,11 @@ export function SpeakingPage({ initialTab }: { initialTab?: string }) {
     const all = (await db.listening.where('type').equals('dictation').toArray()).filter((x) => atLevel(x, stage))
     const items = shuffle(all).slice(0, REPEAT_COUNT)
     const uk = hasUkVoice()
-    setRepeatRun({ items, accents: items.map((): Accent => (uk && Math.random() < 0.3 ? 'UK' : 'US')) })
+    const mode = savedAccent()
+    setRepeatRun({
+      items,
+      accents: items.map((): Accent => (!uk || mode === 'US' ? 'US' : mode === 'UK' ? 'UK' : Math.random() < 0.3 ? 'UK' : 'US')),
+    })
   }
 
   if (repeatRun)
@@ -74,6 +86,7 @@ export function SpeakingPage({ initialTab }: { initialTab?: string }) {
 /* ───────── 듣고 따라 말하기 ───────── */
 
 function RepeatStart({ onStart }: { onStart: () => void }) {
+  const [accent, setAccent] = useState<SpeakAccent>(savedAccent)
   const t = today()
   const recent = useLiveQuery(() => db.sessions.where('date').aboveOrEqual(addDays(t, -13)).toArray(), [t])
   if (!recent) return null
@@ -95,6 +108,32 @@ function RepeatStart({ onStart }: { onStart: () => void }) {
           <b>{rate.rate == null ? `${rate.total}/200단어 말하는 중` : `${Math.round(rate.rate * 100)}%`}</b>
         </span>
         {todayDone > 0 && <span className="chip">오늘 {todayDone}회 완료 ✅</span>}
+      </div>
+      <div className="field">
+        <div className="muted small">발음</div>
+        <div className="seg small-seg">
+          {(
+            [
+              ['US', '🇺🇸 미국'],
+              ['UK', '🇬🇧 영국'],
+              ['mix', '🌍 섞어서'],
+            ] as [SpeakAccent, string][]
+          ).map(([k, l]) => (
+            <button
+              key={k}
+              className={accent === k ? 'on' : ''}
+              onClick={() => {
+                setAccent(k)
+                localStorage.setItem(ACCENT_KEY, k)
+              }}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
+        {accent !== 'US' && !hasUkVoice() && (
+          <div className="muted small">이 브라우저에는 영국 발음 목소리가 없어서 미국 발음으로 나와요.</div>
+        )}
       </div>
       <div className="row">
         <button className="btn big" onClick={onStart}>
