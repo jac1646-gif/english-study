@@ -72,6 +72,7 @@ export function listen(opts: {
   let stopped = false
   let userStopped = false
   let fatal = false
+  let restarting = false
   const startedAt = Date.now()
   const isMine = () => sessionId === myId
   r.onresult = (e) => {
@@ -103,9 +104,18 @@ export function listen(opts: {
     if (stopped || !isMine()) return
     // 말을 잠깐 멈춰서 브라우저가 끝낸 경우: 사용자가 '다 말했어요'를 누를 때까지 다시 듣는다
     if (opts.untilStop && !userStopped && !fatal && Date.now() - startedAt < 60000) {
-      begin()
+      restarting = true
+      setTimeout(() => {
+        if (!restarting || !isMine()) return
+        restarting = false
+        if (!begin()) finish()
+      }, 60)
       return
     }
+    finish()
+  }
+  function finish() {
+    if (stopped) return
     stopped = true
     opts.onEnd(finalText)
   }
@@ -116,8 +126,10 @@ export function listen(opts: {
     try {
       r.start()
       running = true
+      return true
     } catch {
       /* 이미 듣는 중 */
+      return false
     }
   }
   if (running) {
@@ -133,6 +145,12 @@ export function listen(opts: {
     stop: () => {
       if (!isMine()) return
       userStopped = true
+      // 다시 듣기 사이 잠깐 비어 있을 때 누르면 바로 끝낸다
+      if (restarting) {
+        restarting = false
+        finish()
+        return
+      }
       try {
         r.stop()
       } catch {

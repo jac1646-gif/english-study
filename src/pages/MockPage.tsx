@@ -1102,6 +1102,7 @@ function RepeatItem({ speaker, line, num, total, onDone }: { speaker: string; li
         if (l <= 0) rec.current?.stop()
       }, 250)
       rec.current = listen({
+        untilStop: true,
         onText: (f, i) => {
           said.current = f
           setLive((f + ' ' + i).trim())
