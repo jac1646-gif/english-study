@@ -417,6 +417,7 @@ export async function checkPronunciation(target: string, wavBase64: string, sttH
 JSON 형식: {"ok":true,"heard":"...","words":[{"word":"...","issue":"...","how":"..."}],"tip":"..."}`,
     SYSTEM,
     { mime: 'audio/wav', base64: wavBase64 },
+    true,
   )
   return {
     ok: out.ok === true,

@@ -100,13 +100,17 @@ export class GeminiProvider implements AIProvider {
 
   async generate(
     prompt: string,
-    opts: { json?: boolean; system?: string; audio?: { mime: string; base64: string } } = {},
+    opts: { json?: boolean; system?: string; audio?: { mime: string; base64: string }; fast?: boolean } = {},
   ): Promise<string> {
     const parts: unknown[] = [{ text: prompt }]
     if (opts.audio) parts.unshift({ inlineData: { mimeType: opts.audio.mime, data: opts.audio.base64 } })
     const body: Record<string, unknown> = {
       contents: [{ role: 'user', parts }],
-      generationConfig: opts.json ? { responseMimeType: 'application/json' } : {},
+      generationConfig: {
+        ...(opts.json ? { responseMimeType: 'application/json' } : {}),
+        // 빨리 답해야 하는 요청: 생각(추론) 단계를 거의 건너뛴다
+        ...(opts.fast ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+      },
     }
     if (opts.system) body.systemInstruction = { parts: [{ text: opts.system }] }
 
@@ -122,6 +126,13 @@ export class GeminiProvider implements AIProvider {
           return text
         } catch (e) {
           if (!(e instanceof HttpError)) throw e
+          // 이 모델이 생각 끄기를 지원하지 않으면 설정을 빼고 다시
+          const gc = body.generationConfig as Record<string, unknown>
+          if (e.status === 400 && gc.thinkingConfig && !/API key/i.test(e.detail)) {
+            delete gc.thinkingConfig
+            attempt--
+            continue
+          }
           // 키·결제·권한 문제는 다른 모델로 바꿔도 소용없으니 바로 알린다
           if ([400, 401, 402, 403].includes(e.status)) throw friendlyError(e, model)
           // 404(모델 없음)는 다음 모델로. 단, 다른 오류를 덮어쓰지 않는다

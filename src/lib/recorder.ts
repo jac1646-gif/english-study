@@ -64,7 +64,13 @@ export async function toWavBase64(blob: Blob): Promise<string> {
   src.buffer = audio
   src.connect(off.destination)
   src.start()
-  const pcm = (await off.startRendering()).getChannelData(0)
+  const raw = (await off.startRendering()).getChannelData(0)
+  // 앞뒤 조용한 부분을 잘라 보내는 양을 줄인다 (앞뒤 0.2초 여유)
+  let a = 0
+  let b = raw.length - 1
+  while (a < b && Math.abs(raw[a]) < 0.02) a++
+  while (b > a && Math.abs(raw[b]) < 0.02) b--
+  const pcm = b > a ? raw.subarray(Math.max(0, a - rate / 5), Math.min(raw.length, b + rate / 5)) : raw
   const out = new DataView(new ArrayBuffer(44 + pcm.length * 2))
   const str = (o: number, s: string) => [...s].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)))
   str(0, 'RIFF')
