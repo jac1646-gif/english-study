@@ -18,8 +18,6 @@ const MODE_LABEL: Record<Mode, string> = {
   speak: '🎤 영어로 말하기',
   type: '⌨️ 영어로 쓰기',
 }
-/** 카드가 너무 많으면 순서 맞추기가 고역이라 다른 방식으로 낸다 */
-const MAX_ORDER_WORDS = 14
 const MAX_TRIES = 3
 
 /** 문장 나누기 (AI 번역이 없을 때) */
@@ -53,7 +51,6 @@ export function RecallCard({
   onDone: (ok: boolean, user: string) => void
 }) {
   const [steps, setSteps] = useState<Step[] | null>(null)
-  const [noKo, setNoKo] = useState(false)
   const [si, setSi] = useState(0)
   const [results, setResults] = useState<{ ok: boolean; user: string }[]>([])
   const [modeOverride, setModeOverride] = useState<Mode | null>(null)
@@ -66,7 +63,6 @@ export function RecallCard({
     ;(async () => {
       let s: Step[] | null = await stepsFor(m, li)
       if (!s) {
-        if (alive) setNoKo(true)
         s = splitSentences(m.answer).map((en) => ({ en, ko: '' }))
       }
       if (alive) setSteps(s)
@@ -84,10 +80,8 @@ export function RecallCard({
     )
 
   const step = steps[si]
-  const nWords = sentenceParts(step.en).words.length
-  const modes: Mode[] = noKo ? ['order'] : writing || !stt ? ['order', 'type'] : ['order', 'speak', 'type']
-  let mode: Mode = modes[(m.streak + si) % modes.length]
-  if (mode === 'order' && nWords > MAX_ORDER_WORDS && !noKo) mode = modes.length > 2 ? 'speak' : 'type'
+  // 담은 방식 그대로: 라이팅으로 담은 건 쓰기, 스피킹(회화·모범 답변 말하기)은 말하기
+  let mode: Mode = writing || !stt ? 'type' : 'speak'
   if (modeOverride) mode = modeOverride
   const answered = results.length > si
   const last = si + 1 >= steps.length
@@ -140,11 +134,11 @@ export function RecallCard({
         </div>
       ) : (
         <p className="muted small">
-          설정에 Gemini 키를 넣으면 한국어 해석을 보고 말하기·쓰기로도 풀 수 있어요. 지금은 카드 순서 맞추기로 풀어요.
+          설정에 Gemini 키를 넣으면 한국어 해석이 나와요. 지금은 첫 글자 힌트를 보고 풀어요.
         </p>
       )}
 
-      <Hints key={`h${si}`} m={m} en={step.en} model={model} />
+      <Hints key={`h${si}`} m={m} en={step.en} model={model} open={!step.ko} />
 
       {mode === 'order' && <OrderStep key={`o${si}`} en={step.en} locked={answered} onResult={report} />}
       {mode === 'type' && <TypeStep key={`t${si}`} en={step.en} locked={answered} onResult={report} />}
@@ -179,8 +173,8 @@ export function RecallCard({
 }
 
 /** 힌트: 첫 글자, (회화) 처음에 내가 한 말 */
-function Hints({ m, en, model }: { m: Mistake; en: string; model: boolean }) {
-  const [first, setFirst] = useState(false)
+function Hints({ m, en, model, open }: { m: Mistake; en: string; model: boolean; open?: boolean }) {
+  const [first, setFirst] = useState(!!open)
   const [mine, setMine] = useState(false)
   const said = m.kind === 'conversation' && !model ? m.prompt : null
   return (

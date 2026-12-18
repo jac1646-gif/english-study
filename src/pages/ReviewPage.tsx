@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type ListenItem, type Mistake, type MistakeKind, type SentenceItem } from '../db/db'
 import { BuildSentenceCard } from '../components/BuildSentenceCard'
 import { RecallCard } from '../components/RecallCard'
+import { RepeatCard } from '../components/RepeatCard'
 import { prefetchSteps } from '../lib/recallSteps'
 import { DictationCard, ResponseCard } from '../components/ListeningCards'
 import { go } from '../App'
@@ -167,6 +168,9 @@ function ReviewSession() {
         <QuestionCard q={it.q} onDone={onAnswer} onSkip={skip} index={idx} total={items.length} />
       ) : it.li && it.m.kind === 'dictation' ? (
         <DictationCard key={it.m.id} item={it.li} accent="US" index={idx} total={items.length} onDone={(ok, u) => onAnswer(ok, u)} />
+      ) : it.li && it.m.kind === 'repeat' && it.m.category !== MODEL_CATEGORY ? (
+        // 따라 말하기에서 틀린 문장은 그대로 듣고 따라 말하기
+        <RepeatCard key={it.m.id} item={it.li} index={idx} total={items.length} onDone={(ok, u) => onAnswer(ok, u)} />
       ) : it.m.kind === 'repeat' || it.m.kind === 'conversation' || (it.m.kind === 'writing' && it.m.category === MODEL_CATEGORY) ? (
         <RecallCard key={it.m.id} m={it.m} li={it.li} index={idx} total={items.length} onDone={onAnswer} />
       ) : it.si ? (
