@@ -280,6 +280,10 @@ export interface InterviewAnswerFeedback {
   feedback: string
   better: string
   corrections: Correction[]
+  /** 내 대답에 덧붙였으면 좋았을 문장 */
+  additions?: { en: string; ko: string; why: string }[]
+  /** 내 대답(고친 것)에 덧붙일 말을 합친 추천 답변 */
+  upgraded?: string
 }
 
 export interface InterviewFeedback {
@@ -310,6 +314,9 @@ ${list}
 - answers: 질문마다 하나씩 (순서 그대로). said는 학생 대답 그대로.
   - feedback: 잘한 점 + 고칠 점을 한국어 1~3문장.
   - better: 학생 수준보다 조금만 높은, 자연스러운 모범 대답 (2~4문장, 쉬운 단어).
+  - additions: 학생이 한 말의 내용을 그대로 살리면서 **덧붙였으면 좋았을 문장** 2~3개. 이유(because ~), 구체적인 예시·경험(For example, ~), 마무리(So ~) 중 학생 대답에 빠진 것 위주로. 학생 수준에 맞는 쉬운 문장.
+    각각 {en: 영어 문장, ko: 한국어 해석, why: 왜 이 말을 덧붙이면 좋은지 한국어 한 문장}. 대답이 없으면 질문에 맞는 기본 문장으로.
+  - upgraded: 학생 대답을 고친 문장들(corrections의 fixed, 맞는 문장은 그대로)에 additions를 자연스럽게 이어 붙인 추천 답변. 학생의 아이디어와 표현을 최대한 유지.
   - corrections: **문장 단위**로. 학생 대답을 자연스러운 문장으로 나눈 뒤, 문법이 틀렸거나 어색한 문장마다 하나씩.
     - original: 학생이 말한 그 문장 전체 (단어는 그대로, 대문자·마침표만 붙여서).
     - fixed: 최소한으로 고친 문장 전체.
@@ -321,7 +328,7 @@ ${list}
 - summary: 한국어 총평 2~3문장, 잘한 점 먼저.
 - tips: 다음에 써 보면 좋은 대답 패턴 2~3개 (예: "I think ... because ...") 한국어 설명 포함.
 
-JSON 형식: {"score":3,"summary":"...","answers":[{"question":"...","said":"...","feedback":"...","better":"...","corrections":[{"original":"...","fixed":"...","why":"...","category":"...","parts":[{"from":"...","to":"...","why":"...","category":"..."}]}]}],"tips":["..."]}`,
+JSON 형식: {"score":3,"summary":"...","answers":[{"question":"...","said":"...","feedback":"...","better":"...","additions":[{"en":"...","ko":"...","why":"..."}],"upgraded":"...","corrections":[{"original":"...","fixed":"...","why":"...","category":"...","parts":[{"from":"...","to":"...","why":"...","category":"..."}]}]}],"tips":["..."]}`,
     SYSTEM,
   )
   return {
@@ -335,6 +342,8 @@ JSON 형식: {"score":3,"summary":"...","answers":[{"question":"...","said":"...
         feedback: a?.feedback ?? '',
         better: a?.better ?? '',
         corrections: (a?.corrections ?? []).filter((c) => c.original && c.fixed && c.original.trim() !== c.fixed.trim()),
+        additions: (a?.additions ?? []).filter((x) => x && x.en).slice(0, 3),
+        upgraded: a?.upgraded ?? '',
       }
     }),
     tips: out.tips ?? [],

@@ -689,6 +689,33 @@ export function InterviewFeedbackBody({ fb }: { fb: InterviewFeedback }) {
               ))}
             </ul>
           )}
+          {a.additions && a.additions.length > 0 && (
+            <div className="add-lines">
+              <span className="muted small">💬 이런 말을 덧붙였으면 더 좋았어요</span>
+              {a.additions.map((x, j) => (
+                <div key={j} className="add-line">
+                  <div>
+                    <b>+ {x.en}</b>
+                    <button className="icon-btn" onClick={() => speak(x.en, 0.9)} title="듣기">
+                      🔊
+                    </button>
+                  </div>
+                  <div className="muted small">{x.ko}</div>
+                  {x.why && <div className="small">👉 {x.why}</div>}
+                </div>
+              ))}
+            </div>
+          )}
+          {a.upgraded && (
+            <div className="model-answer upgraded">
+              <span className="muted small">✨ 내 대답을 살린 추천 답변</span>
+              <button className="icon-btn" onClick={() => speak(a.upgraded!, 0.9)} title="듣기">
+                🔊
+              </button>
+              <div>{a.upgraded}</div>
+              <SaveModelButtons question={a.question} answer={a.upgraded} said={a.said} />
+            </div>
+          )}
           {a.better && (
             <div className="model-answer">
               <span className="muted small">모범 대답</span>
