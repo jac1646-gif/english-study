@@ -26,7 +26,9 @@ export interface Attempt {
  */
 export function useSpeakCheck(expected: string, pass: number, onFinal: (a: Attempt) => void) {
   const [recording, setRecording] = useState(false)
-  const [checking, setChecking] = useState(false)
+  const [checking, setChecking] = useState<null | { stage: 'prep' | 'ai'; at: number }>(null)
+  const pending = useRef<{ a: Attempt; token: number } | null>(null)
+  const token = useRef(0)
   const [live, setLive] = useState('')
   const [err, setErr] = useState<string | null>(null)
   const [last, setLast] = useState<Attempt | null>(null)
@@ -68,9 +70,15 @@ export function useSpeakCheck(expected: string, pass: number, onFinal: (a: Attem
           final.current(a)
           return
         }
-        setChecking(true)
+        const my = ++token.current
+        pending.current = { a, token: my }
+        const at = Date.now()
+        setChecking({ stage: 'prep', at })
         try {
-          const fb = await checkPronunciation(expected, await toWavBase64(clip.blob), said)
+          const wav = await toWavBase64(clip.blob)
+          if (token.current !== my) return
+          setChecking({ stage: 'ai', at })
+          const fb = await checkPronunciation(expected, wav, said)
           a.fb = fb
           if (fb.ok) {
             a.ok = true
@@ -79,15 +87,28 @@ export function useSpeakCheck(expected: string, pass: number, onFinal: (a: Attem
         } catch (e) {
           a.fbErr = e instanceof Error ? e.message : String(e)
         }
-        if (!alive.current) return
-        setChecking(false)
+        // 기다리지 않고 넘어갔으면 결과를 버린다
+        if (!alive.current || token.current !== my) return
+        pending.current = null
+        setChecking(null)
         setLast({ ...a })
         final.current(a)
       },
     })
   }
 
-  return { recording, checking, live, err, last, start, stop: () => rec.current?.stop() }
+  /** AI 확인을 기다리지 않고 음성 인식 결과로 넘어가기 */
+  function skip() {
+    const p = pending.current
+    if (!p) return
+    token.current++
+    pending.current = null
+    setChecking(null)
+    setLast({ ...p.a })
+    final.current(p.a)
+  }
+
+  return { recording, checking: checking != null, progress: checking, skip, live, err, last, start, stop: () => rec.current?.stop() }
 }
 
 /** 내가 말한 결과: 인식된 단어, 내 목소리, AI 발음 교정 */
@@ -151,6 +172,38 @@ function PronBox({ fb }: { fb: PronFeedback }) {
   )
 }
 
-export function CheckingNote() {
-  return <div className="live-text">🤖 음성 인식이 잘 못 알아들어서 AI가 녹음을 직접 들어 보는 중…</div>
+/** AI 확인 진행 표시: 단계, 걸린 시간, 예상 진행 막대 */
+export function CheckingNote({ progress, onSkip }: { progress: { stage: 'prep' | 'ai'; at: number } | null; onSkip: () => void }) {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 200)
+    return () => clearInterval(t)
+  }, [])
+  if (!progress) return null
+  const sec = (now - progress.at) / 1000
+  // 보통 5초 안팎: 처음엔 빠르게 차고, 오래 걸리면 95%에서 천천히 멈춘다
+  const pct = Math.min(95, Math.round(100 * (1 - Math.exp(-sec / 4))))
+  return (
+    <div className="ai-progress">
+      <div className="ai-progress-head">
+        <span className="ai-spinner" />
+        <b>{progress.stage === 'prep' ? '녹음을 정리하는 중…' : '🤖 AI가 내 녹음을 듣고 발음을 확인하는 중…'}</b>
+        <span className="muted small">{sec.toFixed(1)}초</span>
+      </div>
+      <div className="ai-steps small">
+        <span className="on">① 녹음 정리</span>
+        <span className={progress.stage === 'ai' ? 'on' : ''}>② AI 듣기·채점</span>
+        <span>③ 결과</span>
+      </div>
+      <div className="bar thin">
+        <div style={{ width: `${pct}%` }} />
+      </div>
+      <div className="row">
+        <span className="muted small">음성 인식이 잘 못 알아들어서 AI가 다시 들어 보고 있어요.</span>
+        <button className="btn ghost small-btn" onClick={onSkip}>
+          기다리지 않고 넘어가기
+        </button>
+      </div>
+    </div>
+  )
 }

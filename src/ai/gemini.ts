@@ -114,7 +114,9 @@ export class GeminiProvider implements AIProvider {
     }
     if (opts.system) body.systemInstruction = { parts: [{ text: opts.system }] }
 
-    const models = [this.model, ...FALLBACK_MODELS.filter((m) => m !== this.model)]
+    // 빨리 답해야 하면 가벼운 모델부터
+    const first = opts.fast ? [FALLBACK_MODELS[0], this.model] : [this.model]
+    const models = [...new Set([...first, ...FALLBACK_MODELS])]
     let lastErr: HttpError | null = null
     let lastErrModel = this.model
 

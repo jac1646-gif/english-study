@@ -377,7 +377,7 @@ function SpeakStep({
         </div>
       )}
       {sc.recording && <div className="live-text">{sc.live || '듣는 중… 다 말하면 버튼을 누르세요'}</div>}
-      {sc.checking && <CheckingNote />}
+      {sc.progress && <CheckingNote progress={sc.progress} onSkip={sc.skip} />}
       {sc.err && <div className="bad-text small">{sc.err}</div>}
       {sc.last && !sc.recording && !sc.checking && <AttemptView a={sc.last} pass={REPEAT_PASS} showDiff={locked} />}
     </>
