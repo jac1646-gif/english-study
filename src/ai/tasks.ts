@@ -68,7 +68,7 @@ JSON 형식: {"meaning":"...","pos":"..."}`,
 }
 
 /** AI로 새 리스닝 문제 만들기 (토플 기초반 수준). 만든 개수를 돌려준다 */
-export async function generateListening(type: 'dictation' | 'response', n = 10): Promise<number> {
+export async function generateListening(type: 'dictation' | 'response' | 'repeat', n = 10): Promise<number> {
   const p = await getProvider()
   const L = await level()
   const have = await db.listening.where('type').equals(type).toArray()
@@ -77,10 +77,10 @@ export async function generateListening(type: 'dictation' | 'response', n = 10):
     .map((x) => `- ${x.text}`)
     .join('\n')
   const now = Date.now()
-  if (type === 'dictation') {
+  if (type === 'dictation' || type === 'repeat') {
     const out = await generateJson<{ items: { text: string; ko: string; topic: string }[] }>(
       p,
-      `${L.name} 학생을 위한 영어 받아쓰기 문장 ${n}개를 만들어 줘.
+      `${L.name} 학생을 위한 영어 ${type === 'repeat' ? '따라 말하기(듣고 똑같이 소리 내어 말하기)' : '받아쓰기'} 문장 ${n}개를 만들어 줘.
 규칙:
 - ${L.stage >= 2 ? '12~20단어, 강의에서 나올 만한 복문 포함' : '8~14단어'}, 캠퍼스 생활·일상·쉬운 학술 내용(생물, 역사, 지구과학 등)을 섞어서.
 - 자연스러운 미국 대학 생활 표현, 숫자는 단어로 (예: fifteen).
@@ -95,7 +95,7 @@ JSON 형식: {"items":[{"text":"...","ko":"...","topic":"..."}]}`,
     const rows = (out.items ?? [])
       .filter((x) => x.text && x.ko)
       .map((x, i) => ({
-        type: 'dictation' as const,
+        type,
         text: x.text.trim(),
         ko: x.ko.trim(),
         topic: x.topic,

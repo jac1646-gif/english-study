@@ -8,9 +8,9 @@ import { ANSWER_SEC, INTERVIEW_TOPICS, type InterviewTopic } from '../data/speak
 import { INTERVIEW_TOPICS_2 } from '../data/intermediateContent'
 import { addDays, formatKoDate, today } from '../lib/date'
 import { logSession } from '../lib/log'
-import { shuffle } from '../lib/questions'
-import { atLevel, getSettings, useSettings } from '../lib/settings'
+import { useSettings } from '../lib/settings'
 import { hasUkVoice, speak, type Accent } from '../lib/speech'
+import { markListened, pickListenItems } from '../lib/listening'
 import { MODEL_CATEGORY, recordMistake, saveModelAnswer } from '../lib/srs'
 import { listen, sttSupported } from '../lib/stt'
 import { useStudyTimer } from '../lib/useStudyTimer'
@@ -33,9 +33,8 @@ export function SpeakingPage({ initialTab }: { initialTab?: string }) {
   const [topic, setTopic] = useState<InterviewTopic | null>(null)
 
   async function startRepeat() {
-    const stage = (await getSettings()).stage
-    const all = (await db.listening.where('type').equals('dictation').toArray()).filter((x) => atLevel(x, stage))
-    const items = shuffle(all).slice(0, REPEAT_COUNT)
+    // 따라 말하기 전용 문장에서, 안 해 본 문장부터 (모자라면 AI가 새로 만든다)
+    const items = await pickListenItems('repeat', REPEAT_COUNT)
     const uk = hasUkVoice()
     const mode = savedAccent()
     setRepeatRun({
@@ -164,6 +163,7 @@ function RepeatSession({
 
   async function next(ok: boolean, said: string, r: { matched: number; total: number } | null) {
     const it = items[idx]
+    await markListened(it, ok)
     if (!ok)
       await recordMistake({
         kind: 'repeat',

@@ -1,6 +1,7 @@
 import { parseCoreWords } from '../data/coreWords'
 import { INTERMEDIATE_WORDS } from '../data/intermediateWords'
 import { DICTATION_2, RESPONSES_2, SENTENCES_2 } from '../data/intermediateContent'
+import { DICTATION_1_MORE, REPEAT_1, REPEAT_2, RESPONSES_1_MORE, SENTENCES_1_MORE } from '../data/extraContent'
 import { DICTATION, RESPONSES } from '../data/listening'
 import { SENTENCES } from '../data/writing'
 import { db } from './db'
@@ -204,5 +205,35 @@ export async function seedIntermediateContentIfNeeded(): Promise<void> {
       SENTENCES_2.map((x, i) => ({ ...x, level: 2 as const, source: 'core' as const, seen: 0, correct: 0, createdAt: now + i })),
     )
     await db.settings.put({ key: 'intermediateContentSeed', value: INTERMEDIATE_CONTENT_VERSION })
+  })
+}
+
+const EXTRA_CONTENT_VERSION = 1
+
+/** 추가 문제: 따라 말하기 전용 문장, 기초 받아쓰기·응답 고르기·문장 만들기 추가분 */
+export async function seedExtraContentIfNeeded(): Promise<void> {
+  const v = ((await db.settings.get('extraContentSeed'))?.value as number | undefined) ?? 0
+  if (v >= EXTRA_CONTENT_VERSION) return
+  const now = Date.now()
+  const base = { source: 'core' as const, seen: 0, correct: 0 }
+  await db.transaction('rw', db.listening, db.sentences, db.settings, async () => {
+    await db.listening.bulkAdd([
+      ...REPEAT_1.map((d, i) => ({ ...base, type: 'repeat' as const, text: d.text, ko: d.ko, topic: d.topic, level: 1 as const, createdAt: now + i })),
+      ...REPEAT_2.map((d, i) => ({ ...base, type: 'repeat' as const, text: d.text, ko: d.ko, topic: d.topic, level: 2 as const, createdAt: now + i })),
+      ...DICTATION_1_MORE.map((d, i) => ({ ...base, type: 'dictation' as const, text: d.text, ko: d.ko, topic: d.topic, level: 1 as const, createdAt: now + i })),
+      ...RESPONSES_1_MORE.map((r, i) => ({
+        ...base,
+        type: 'response' as const,
+        text: r.prompt,
+        ko: r.ko,
+        answer: r.answer,
+        distractors: [...r.wrong],
+        why: r.why,
+        level: 1 as const,
+        createdAt: now + i,
+      })),
+    ])
+    await db.sentences.bulkAdd(SENTENCES_1_MORE.map((x, i) => ({ ...x, ...base, level: 1 as const, createdAt: now + i })))
+    await db.settings.put({ key: 'extraContentSeed', value: EXTRA_CONTENT_VERSION })
   })
 }

@@ -103,17 +103,26 @@ export function TestPage({ preset, ids = [] }: { preset?: string; ids?: number[]
     await applyWordResult(q.word, q.type, correct, user)
     const next = [...results, { q, correct, user }]
     setResults(next)
-    if (idx + 1 >= qs!.length) {
-      await logSession({
-        activity: 'test',
-        startedAt,
-        durationSec: timer.current,
-        correct: next.filter((r) => r.correct).length,
-        total: next.length,
-        summary: `${SET_LABEL[set]} · ${type === 'mix' ? '섞어서' : TEST_LABEL[type]}`,
-      })
-    }
+    if (idx + 1 >= qs!.length) await finish(next)
     setIdx(idx + 1)
+  }
+
+  /** 듣기 문제를 채점 없이 빼고 다음 문제로 */
+  async function skip() {
+    const rest = qs!.filter((_, i) => i !== idx)
+    setQs(rest)
+    if (idx >= rest.length && results.length) await finish(results)
+  }
+
+  async function finish(next: typeof results) {
+    await logSession({
+      activity: 'test',
+      startedAt,
+      durationSec: timer.current,
+      correct: next.filter((r) => r.correct).length,
+      total: next.length,
+      summary: `${SET_LABEL[set]} · ${type === 'mix' ? '섞어서' : TEST_LABEL[type]}`,
+    })
   }
 
   if (qs && !done)
@@ -129,7 +138,7 @@ export function TestPage({ preset, ids = [] }: { preset?: string; ids?: number[]
         <div className="bar thin">
           <div style={{ width: `${(idx / qs.length) * 100}%` }} />
         </div>
-        <QuestionCard q={qs[idx]} onDone={answer} index={idx} total={qs.length} />
+        <QuestionCard q={qs[idx]} onDone={answer} onSkip={skip} index={idx} total={qs.length} />
       </div>
     )
 

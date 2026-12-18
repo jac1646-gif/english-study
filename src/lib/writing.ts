@@ -1,10 +1,21 @@
 import { atLevel, getSettings } from './settings'
 import { db, type SentenceItem } from '../db/db'
 import { shuffle } from './questions'
+import { generateSentences } from '../ai/tasks'
 
 export async function pickSentences(n: number): Promise<SentenceItem[]> {
-  const stage = (await getSettings()).stage
-  const all = (await db.sentences.toArray()).filter((x) => atLevel(x, stage))
+  const s = await getSettings()
+  const load = async () => (await db.sentences.toArray()).filter((x) => atLevel(x, s.stage))
+  let all = await load()
+  // 안 풀어 본 문제가 모자라면 AI로 새 문제를 채운다
+  if (s.geminiKey && all.filter((x) => x.seen === 0).length < n) {
+    try {
+      await generateSentences(Math.max(10, n))
+      all = await load()
+    } catch {
+      /* 있던 문제로 진행 */
+    }
+  }
   const groups = new Map<number, SentenceItem[]>()
   for (const it of all) {
     if (!groups.has(it.seen)) groups.set(it.seen, [])

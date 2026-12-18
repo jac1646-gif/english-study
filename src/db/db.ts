@@ -104,8 +104,8 @@ export interface Day {
 /** 리스닝 문제 (받아쓰기 문장 / 응답 고르기) */
 export interface ListenItem {
   id?: number
-  /** model = 인터뷰 모범 답변 (따라 말하기 복습용) */
-  type: 'dictation' | 'response' | 'model'
+  /** model = 인터뷰 모범 답변 (따라 말하기 복습용), repeat = 스피킹 따라 말하기 전용 */
+  type: 'dictation' | 'response' | 'model' | 'repeat'
   /** 들려줄 영어 */
   text: string
   /** 한국어 해석 */

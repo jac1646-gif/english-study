@@ -1,11 +1,23 @@
 import { atLevel, getSettings } from './settings'
 import { db, type ListenItem } from '../db/db'
 import { shuffle } from './questions'
+import { generateListening } from '../ai/tasks'
 
 /** 아직 안 들은 문제·덜 들은 문제부터 고른다 (같은 횟수 안에서는 섞기) */
 export async function pickListenItems(type: ListenItem['type'], n: number): Promise<ListenItem[]> {
-  const stage = (await getSettings()).stage
-  const all = (await db.listening.where('type').equals(type).toArray()).filter((x) => type === 'model' || atLevel(x, stage))
+  const s = await getSettings()
+  const stage = s.stage
+  const load = async () => (await db.listening.where('type').equals(type).toArray()).filter((x) => type === 'model' || atLevel(x, stage))
+  let all = await load()
+  // 안 풀어 본 문제가 모자라면 AI로 새 문제를 채운다 (키가 있을 때만, 실패하면 있던 문제로)
+  if (type !== 'model' && s.geminiKey && all.filter((x) => x.seen === 0).length < n) {
+    try {
+      await generateListening(type, Math.max(10, n))
+      all = await load()
+    } catch {
+      /* 있던 문제로 진행 */
+    }
+  }
   const groups = new Map<number, ListenItem[]>()
   for (const it of all) {
     const k = it.seen

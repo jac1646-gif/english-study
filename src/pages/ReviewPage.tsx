@@ -92,6 +92,23 @@ function ReviewSession() {
     setIdx(idx + 1)
   }
 
+  /** 소리를 못 듣는 상황: 채점하지 않고 빼기 (다음 복습 때 다시 나와요) */
+  async function skip() {
+    const rest = items!.filter((_, i) => i !== idx)
+    setItems(rest)
+    if (idx >= rest.length && idx > 0) {
+      await markReviewDone()
+      await logSession({
+        activity: 'review',
+        startedAt,
+        durationSec: timer.current,
+        correct,
+        total: idx,
+        summary: `오답 복습 ${idx}개`,
+      })
+    }
+  }
+
   if (!items) return null
   if (items.length === 0)
     return (
@@ -142,7 +159,7 @@ function ReviewSession() {
         <div style={{ width: `${(idx / items.length) * 100}%` }} />
       </div>
       {it.q ? (
-        <QuestionCard q={it.q} onDone={onAnswer} index={idx} total={items.length} />
+        <QuestionCard q={it.q} onDone={onAnswer} onSkip={skip} index={idx} total={items.length} />
       ) : it.li && it.m.kind === 'dictation' ? (
         <DictationCard key={it.m.id} item={it.li} accent="US" index={idx} total={items.length} onDone={(ok, u) => onAnswer(ok, u)} />
       ) : it.m.kind === 'repeat' || it.m.kind === 'conversation' || (it.m.kind === 'writing' && it.m.category === MODEL_CATEGORY) ? (

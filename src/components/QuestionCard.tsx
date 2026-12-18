@@ -5,12 +5,14 @@ import { synonymsOf, TEST_LABEL, type Question } from '../lib/questions'
 interface Props {
   q: Question
   onDone: (correct: boolean, userAnswer: string) => void
+  /** 소리를 들을 수 없을 때 채점 없이 넘어가기 (듣기 문제) */
+  onSkip?: () => void
   index?: number
   total?: number
 }
 
 /** 단어 문제 한 개. 답을 확인한 뒤 "다음"을 누르면 onDone */
-export function QuestionCard({ q, onDone, index, total }: Props) {
+export function QuestionCard({ q, onDone, onSkip, index, total }: Props) {
   const [input, setInput] = useState('')
   const [result, setResult] = useState<null | { correct: boolean; user: string }>(null)
   /** 빈칸 문제에서 동의어를 적었을 때 알려 줄 단어 */
@@ -91,6 +93,11 @@ export function QuestionCard({ q, onDone, index, total }: Props) {
           <button className="btn ghost" onClick={() => speak(q.word.word, 0.55)}>
             🐢 천천히
           </button>
+          {onSkip && !result && (
+            <button className="btn ghost" onClick={onSkip} title="채점하지 않고 넘어가요">
+              🔇 소리를 못 들어요 · 넘어가기
+            </button>
+          )}
         </div>
       )}
       {q.type === 'blank' && (
