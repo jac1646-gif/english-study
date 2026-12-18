@@ -180,6 +180,10 @@ export interface WritingFeedback {
   corrections: Correction[]
   better: { expression: string; ko: string }[]
   points?: { point: string; done: boolean }[]
+  /** 문법은 맞지만(또는 고친 뒤에도) 원어민이라면 더 자연스럽게 쓸 문장 */
+  natural?: { original: string; natural: string; why: string }[]
+  /** 원어민이 쓴 것처럼 자연스럽게 다듬은 전체 글 */
+  naturalText?: string
 }
 
 /** 이메일·일기 첨삭 */
@@ -218,9 +222,11 @@ ${text}
 - 맞는 문장은 corrections에 넣지 마. 문법은 맞지만 어색하면 '단어 선택'으로 넣어.
 - corrected: 고친 전체 글 (학생의 내용과 수준은 유지).
 - better: 이 글에 쓰면 좋은 자연스러운 영어 표현 2~3개와 한국어 뜻.
+- natural: 문법은 맞거나 고친 뒤에도 원어민이 보기엔 딱딱하거나 한국어식인 문장을 골라 **더 자연스러운 표현**으로 바꾼 것 2~4개. original은 학생 문장(틀린 문장이면 고친 문장), natural은 원어민이 실제로 쓸 법한 문장(학생 수준에서 너무 어렵지 않게), why는 무엇이 왜 더 자연스러운지 한국어 1~2문장 (예: "I am very interested in~ 보다 I'm really into~가 일상 글에서 더 자연스러워요"). 이미 충분히 자연스러우면 빈 배열.
+- naturalText: 학생 글의 내용은 그대로 두고 원어민이 쓴 것처럼 자연스럽게 다듬은 전체 글.
 - score: 0~5 정수 (토플 라이팅 기준: 과제 수행, 문법, 어휘, 구성). summary: 한국어 총평 2~3문장, 잘한 점 먼저.
 ${task.kind === 'email' ? '- points: 꼭 들어가야 할 내용 각각을 썼는지 {point, done}로.\n' : ''}
-JSON 형식: {"score":3,"summary":"...","corrected":"...","corrections":[{"original":"...","fixed":"...","why":"...","category":"..."}],"better":[{"expression":"...","ko":"..."}]${task.kind === 'email' ? ',"points":[{"point":"...","done":true}]' : ''}}`,
+JSON 형식: {"score":3,"summary":"...","corrected":"...","corrections":[{"original":"...","fixed":"...","why":"...","category":"..."}],"better":[{"expression":"...","ko":"..."}],"natural":[{"original":"...","natural":"...","why":"..."}],"naturalText":"..."${task.kind === 'email' ? ',"points":[{"point":"...","done":true}]' : ''}}`,
     SYSTEM,
   )
   return {
@@ -230,6 +236,8 @@ JSON 형식: {"score":3,"summary":"...","corrected":"...","corrections":[{"origi
     corrections: (out.corrections ?? []).filter((c) => c.original && c.fixed && c.original.trim() !== c.fixed.trim()),
     better: out.better ?? [],
     points: out.points,
+    natural: (out.natural ?? []).filter((x) => x && x.original && x.natural && x.original.trim() !== x.natural.trim()),
+    naturalText: out.naturalText ?? '',
   }
 }
 

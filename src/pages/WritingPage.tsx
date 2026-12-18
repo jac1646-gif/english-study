@@ -8,6 +8,7 @@ import { DIARY_PROMPTS as DIARY_1, EMAIL_PROMPTS as EMAIL_1 } from '../data/writ
 import { DIARY_PROMPTS_2, EMAIL_PROMPTS_2 } from '../data/intermediateContent'
 import { addDays, formatKoDate, today } from '../lib/date'
 import { logSession } from '../lib/log'
+import { speak } from '../lib/speech'
 import { atLevel, useSettings } from '../lib/settings'
 import { recordMistake } from '../lib/srs'
 import { useStudyTimer } from '../lib/useStudyTimer'
@@ -430,6 +431,33 @@ export function FeedbackView({ fb, onNew }: { fb: WritingFeedback; onNew?: () =>
 
       <h3>고친 글</h3>
       <pre className="essay good">{fb.corrected}</pre>
+
+      {fb.natural && fb.natural.length > 0 && (
+        <>
+          <h3>🗣️ 더 자연스러운 표현</h3>
+          <p className="muted small">틀린 건 아니지만 원어민이라면 이렇게 쓸 거예요.</p>
+          <ol className="corrections natural-list">
+            {fb.natural.map((x, i) => (
+              <li key={i}>
+                <div className="muted">{x.original}</div>
+                <div className="good-text">
+                  → <b>{x.natural}</b>
+                  <button className="icon-btn" onClick={() => speak(x.natural, 0.9)} title="듣기">
+                    🔊
+                  </button>
+                </div>
+                <div className="small">{x.why}</div>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+      {fb.naturalText && fb.naturalText.trim() !== fb.corrected.trim() && (
+        <details className="natural-text">
+          <summary>✨ 원어민이 쓴 것처럼 다듬은 전체 글 보기</summary>
+          <pre className="essay">{fb.naturalText}</pre>
+        </details>
+      )}
 
       {fb.better.length > 0 && (
         <>

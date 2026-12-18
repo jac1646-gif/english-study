@@ -855,3 +855,6 @@ tr.selected td { background: #fff6cf; }
 .add-line { display: grid; gap: 2px; }
 .add-line .icon-btn { font-size: 16px; }
 .model-answer.upgraded { background: #fff6cf; }
+.natural-list .icon-btn { font-size: 16px; }
+.natural-text { margin: 8px 0; }
+.natural-text summary { cursor: pointer; font-weight: 800; }
