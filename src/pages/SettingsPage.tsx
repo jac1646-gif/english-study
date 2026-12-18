@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { DriveBackupCard } from '../components/DriveBackupCard'
 import { makeBackup, restoreBackup } from '../lib/backup'
 import { DEFAULT_GEMINI_MODEL } from '../ai/gemini'
+import { trackAi } from '../ai/provider'
 import { getProvider, setSetting, useSettings } from '../lib/settings'
 import { STAGE_NAME } from '../lib/stage'
 
@@ -31,7 +32,7 @@ export function SettingsPage() {
     setTest('연결 확인 중… (서버가 붐비면 다른 모델로 다시 시도해서 30초쯤 걸릴 수 있어요)')
     try {
       const p = await getProvider()
-      const r = await p.generate('Say "Hello!" in one word.')
+      const r = await trackAi('연결을 확인하는 중', p.generate('Say "Hello!" in one word.'))
       const used = (p as { lastModel?: string }).lastModel
       setTest(`연결 성공 ✅ (AI 답: ${r.trim().slice(0, 40)}${used ? ` · 사용한 모델: ${used}` : ''})`)
     } catch (e) {

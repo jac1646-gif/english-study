@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { MockPage } from './pages/MockPage'
 import { RankingPage } from './pages/RankingPage'
 import { startDriveSync } from './lib/gdrive'
+import { AiLoading } from './components/AiLoading'
 import { seedExtraContentIfNeeded, seedIfNeeded, seedIntermediateContentIfNeeded, seedIntermediateIfNeeded, seedListeningIfNeeded, seedWritingIfNeeded } from './db/seed'
 import { NavIcon, type NavIconName } from './components/NavIcon'
 import { VolumeControl } from './components/VolumeControl'
@@ -184,6 +185,7 @@ export default function App() {
         <main className="content">{page}</main>
       </div>
       <MobileNav current={loc.route} />
+      <AiLoading />
     </div>
   )
 }

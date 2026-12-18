@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { db, type ListenItem, type Mistake } from '../db/db'
-import { translateSentences } from '../ai/tasks'
+import { type ListenItem, type Mistake } from '../db/db'
+import { stepsFor } from '../lib/recallSteps'
 import { gradeDictation, type DictationResult } from '../lib/dictation'
 import { shuffle } from '../lib/questions'
-import { getSettings } from '../lib/settings'
 import { sameAnswer, speak } from '../lib/speech'
 import { MODEL_CATEGORY } from '../lib/srs'
 import { sttSupported } from '../lib/stt'
@@ -65,16 +64,7 @@ export function RecallCard({
   useEffect(() => {
     let alive = true
     ;(async () => {
-      let s: Step[] | null = m.steps?.length ? m.steps : null
-      if (!s && li && li.type !== 'model' && li.ko && !li.ko.startsWith('질문:')) s = [{ en: li.text, ko: li.ko }]
-      if (!s && (await getSettings()).geminiKey) {
-        try {
-          s = await translateSentences(m.answer)
-          if (m.id != null) await db.mistakes.update(m.id, { steps: s })
-        } catch {
-          s = null
-        }
-      }
+      let s: Step[] | null = await stepsFor(m, li)
       if (!s) {
         if (alive) setNoKo(true)
         s = splitSentences(m.answer).map((en) => ({ en, ko: '' }))

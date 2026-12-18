@@ -11,14 +11,51 @@ export interface AIProvider {
 
 export class AIError extends Error {}
 
-export async function generateJson<T>(
-  p: AIProvider,
-  prompt: string,
-  system?: string,
-  audio?: { mime: string; base64: string },
-  fast?: boolean,
-): Promise<T> {
-  const text = await p.generate(prompt, { json: true, system, audio, fast })
+/* ───── AI 작업 진행 상황 (화면 아래 공통 로딩창용) ───── */
+
+export interface AiJob {
+  id: number
+  label: string
+  at: number
+}
+let jobs: AiJob[] = []
+let nextId = 1
+const listeners = new Set<() => void>()
+const emit = () => listeners.forEach((f) => f())
+
+export function currentAiJobs(): AiJob[] {
+  return jobs
+}
+export function onAiJobs(f: () => void): () => void {
+  listeners.add(f)
+  return () => listeners.delete(f)
+}
+/** 기다리는 동안 로딩창에 보여 줄 작업으로 등록한다 */
+export async function trackAi<T>(label: string, work: Promise<T>): Promise<T> {
+  const job = { id: nextId++, label, at: Date.now() }
+  jobs = [...jobs, job]
+  emit()
+  try {
+    return await work
+  } finally {
+    jobs = jobs.filter((j) => j.id !== job.id)
+    emit()
+  }
+}
+
+export interface JsonOpts {
+  audio?: { mime: string; base64: string }
+  /** 빨리 답해야 하는 요청 (가벼운 모델, 생각 끄기) */
+  fast?: boolean
+  /** 로딩창에 보여 줄 설명 */
+  label?: string
+  /** 화면에 따로 진행 표시가 있어서 공통 로딩창을 띄우지 않음 */
+  quiet?: boolean
+}
+
+export async function generateJson<T>(p: AIProvider, prompt: string, system?: string, opts: JsonOpts = {}): Promise<T> {
+  const req = p.generate(prompt, { json: true, system, audio: opts.audio, fast: opts.fast })
+  const text = opts.quiet ? await req : await trackAi(opts.label ?? 'AI가 작업하는 중', req)
   try {
     return JSON.parse(text) as T
   } catch {

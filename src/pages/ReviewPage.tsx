@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type ListenItem, type Mistake, type MistakeKind, type SentenceItem } from '../db/db'
 import { BuildSentenceCard } from '../components/BuildSentenceCard'
 import { RecallCard } from '../components/RecallCard'
+import { prefetchSteps } from '../lib/recallSteps'
 import { DictationCard, ResponseCard } from '../components/ListeningCards'
 import { go } from '../App'
 import { QuestionCard } from '../components/QuestionCard'
@@ -60,6 +61,10 @@ function ReviewSession() {
         }
       }
       setItems(out)
+      // 스피킹 복습 카드의 한국어 해석을 한꺼번에 미리 만들어 둔다
+      prefetchSteps(
+        out.filter((x) => !x.q && (x.m.kind === 'repeat' || x.m.kind === 'conversation' || (x.m.kind === 'writing' && x.m.category === MODEL_CATEGORY))),
+      )
     })()
   }, [])
 

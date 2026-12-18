@@ -42,7 +42,7 @@ ${L.stage >= 2 ? '- 예문은 10~18단어, 대학 강의·학술 내용이나 �
 ${list}
 
 JSON 형식: {"items":[{"word":"...","example":"...","exampleKo":"..."}]}`,
-    SYSTEM,
+    SYSTEM, { label: '빈칸 문제용 예문을 만드는 중' },
   )
   let n = 0
   for (const item of out.items ?? []) {
@@ -63,7 +63,7 @@ export async function suggestMeaning(
     p,
     `영어 단어 "${word}"의 가장 흔한 한국어 뜻을 짧게(쉼표로 2~3개까지) 알려 주고, 품사를 한국어 한 글자로 알려 줘 (명, 동, 형, 부, 전, 접, 대 중 하나).
 JSON 형식: {"meaning":"...","pos":"..."}`,
-    SYSTEM,
+    SYSTEM, { label: '단어 뜻을 찾는 중', fast: true },
   )
 }
 
@@ -90,7 +90,7 @@ export async function generateListening(type: 'dictation' | 'response' | 'repeat
 ${avoid}
 
 JSON 형식: {"items":[{"text":"...","ko":"...","topic":"..."}]}`,
-      SYSTEM,
+      SYSTEM, { label: '새 문제를 만드는 중' },
     )
     const rows = (out.items ?? [])
       .filter((x) => x.text && x.ko)
@@ -122,7 +122,7 @@ JSON 형식: {"items":[{"text":"...","ko":"...","topic":"..."}]}`,
 ${avoid}
 
 JSON 형식: {"items":[{"prompt":"...","ko":"...","answer":"...","wrong":["...","...","..."],"why":"..."}]}`,
-    SYSTEM,
+    SYSTEM, { label: '새 문제를 만드는 중' },
   )
   const rows = (out.items ?? [])
     .filter((x) => x.prompt && x.answer && Array.isArray(x.wrong) && x.wrong.length >= 3)
@@ -227,7 +227,7 @@ ${text}
 - score: 0~5 정수 (토플 라이팅 기준: 과제 수행, 문법, 어휘, 구성). summary: 한국어 총평 2~3문장, 잘한 점 먼저.
 ${task.kind === 'email' ? '- points: 꼭 들어가야 할 내용 각각을 썼는지 {point, done}로.\n' : ''}
 JSON 형식: {"score":3,"summary":"...","corrected":"...","corrections":[{"original":"...","fixed":"...","why":"...","category":"..."}],"better":[{"expression":"...","ko":"..."}],"natural":[{"original":"...","natural":"...","why":"..."}],"naturalText":"..."${task.kind === 'email' ? ',"points":[{"point":"...","done":true}]' : ''}}`,
-    SYSTEM,
+    SYSTEM, { label: '글을 첨삭하는 중' },
   )
   return {
     score: Math.max(0, Math.min(5, Math.round(Number(out.score) || 0))),
@@ -262,7 +262,7 @@ export async function generateSentences(n = 10): Promise<number> {
 ${avoid}
 
 JSON 형식: {"items":[{"context":"...","answer":"...","ko":"...","extra":"..."}]}`,
-    SYSTEM,
+    SYSTEM, { label: '새 문제를 만드는 중' },
   )
   const now = Date.now()
   const rows = (out.items ?? [])
@@ -337,7 +337,7 @@ ${list}
 - tips: 다음에 써 보면 좋은 대답 패턴 2~3개 (예: "I think ... because ...") 한국어 설명 포함.
 
 JSON 형식: {"score":3,"summary":"...","answers":[{"question":"...","said":"...","feedback":"...","better":"...","additions":[{"en":"...","ko":"...","why":"..."}],"upgraded":"...","corrections":[{"original":"...","fixed":"...","why":"...","category":"...","parts":[{"from":"...","to":"...","why":"...","category":"..."}]}]}],"tips":["..."]}`,
-    SYSTEM,
+    SYSTEM, { label: '인터뷰 대답을 평가하는 중' },
   )
   return {
     score: Math.max(0, Math.min(5, Math.round(Number(out.score) || 0))),
@@ -376,7 +376,7 @@ export async function judgeSentence(
 단어 순서가 어색하거나 문법이 틀리거나 뜻이 달라지면 ok=false. 애매하면 false.
 why: 왜 그런지 한국어 한 문장.
 JSON 형식: {"ok":true,"why":"..."}`,
-    SYSTEM,
+    SYSTEM, { label: 'AI가 문장을 확인하는 중', fast: true },
   )
   return { ok: out.ok === true, why: String(out.why ?? '') }
 }
@@ -390,7 +390,7 @@ export async function translateSentences(text: string): Promise<{ en: string; ko
 영어 문장(en)은 원문 그대로 한 글자도 바꾸지 마. 문장을 합치거나 빼지 마.
 글: ${text}
 JSON 형식: {"sentences":[{"en":"...","ko":"..."}]}`,
-    SYSTEM,
+    SYSTEM, { label: '복습 문제를 준비하는 중 (한국어 해석 만들기)', fast: true },
   )
   const list = (out.sentences ?? []).filter((s) => s && s.en && s.ko).map((s) => ({ en: String(s.en).trim(), ko: String(s.ko).trim() }))
   if (list.length === 0) throw new Error('번역을 받지 못했어요.')
@@ -433,8 +433,7 @@ export async function checkPronunciation(target: string, wavBase64: string, sttH
 녹음이 비어 있거나 거의 안 들리면 ok=false, tip에 마이크를 가까이 하라고 써.
 JSON 형식: {"ok":true,"heard":"...","words":[{"word":"...","issue":"...","how":"..."}],"tip":"..."}`,
     SYSTEM,
-    { mime: 'audio/wav', base64: wavBase64 },
-    true,
+    { audio: { mime: 'audio/wav', base64: wavBase64 }, fast: true, quiet: true },
   )
   return {
     ok: out.ok === true,
@@ -442,4 +441,23 @@ JSON 형식: {"ok":true,"heard":"...","words":[{"word":"...","issue":"...","how"
     words: (out.words ?? []).filter((w) => w && w.word).slice(0, 4).map((w) => ({ word: String(w.word), issue: String(w.issue ?? ''), how: String(w.how ?? '') })),
     tip: String(out.tip ?? ''),
   }
+}
+
+/** 복습용 번역을 여러 글 한 번에 (요청 수와 기다림을 줄인다). 결과는 글 순서대로 */
+export async function translateMany(texts: string[]): Promise<({ en: string; ko: string }[] | null)[]> {
+  const p = await getProvider()
+  const out = await generateJson<{ items: { i: number; sentences: { en: string; ko: string }[] }[] }>(
+    p,
+    `아래 영어 글 각각을 문장 단위로 나누고, 각 문장을 한국인 영어 초보가 보고 영어로 다시 말해 볼 수 있도록 자연스러운 한국어로 번역해 줘.
+영어 문장(en)은 원문 그대로 한 글자도 바꾸지 마. 문장을 합치거나 빼지 마.
+${texts.map((t, i) => `[${i}] ${t}`).join('\n')}
+JSON 형식: {"items":[{"i":0,"sentences":[{"en":"...","ko":"..."}]}]}`,
+    SYSTEM,
+    { label: `복습 문제 ${texts.length}개를 준비하는 중 (한국어 해석 만들기)`, fast: true },
+  )
+  return texts.map((_, i) => {
+    const it = (out.items ?? []).find((x) => Number(x.i) === i)
+    const list = (it?.sentences ?? []).filter((s) => s && s.en && s.ko).map((s) => ({ en: String(s.en).trim(), ko: String(s.ko).trim() }))
+    return list.length ? list : null
+  })
 }
