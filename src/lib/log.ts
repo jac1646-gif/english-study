@@ -21,6 +21,20 @@ export async function addStudyTime(sec: number, date = today()): Promise<void> {
   })
 }
 
+/** 복습 1세트 = 20문제. 이만큼 풀면 루틴의 복습 칸이 채워진다 */
+export const REVIEW_SET = 20
+
+/** 복습 한 문제를 풀 때마다 호출. 20문제가 되면 오늘 복습 완료로 표시. 오늘 푼 수를 돌려준다 */
+export async function countReview(date = today()): Promise<number> {
+  return db.transaction('rw', db.days, async () => {
+    const d = await getDay(date)
+    d.reviewCount = (d.reviewCount ?? 0) + 1
+    if (d.reviewCount >= REVIEW_SET) d.reviewDone = 1
+    await db.days.put(d)
+    return d.reviewCount
+  })
+}
+
 export async function markReviewDone(date = today()): Promise<void> {
   await db.transaction('rw', db.days, async () => {
     const d = await getDay(date)

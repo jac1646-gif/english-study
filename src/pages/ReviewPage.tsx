@@ -9,7 +9,7 @@ import { DictationCard, ResponseCard } from '../components/ListeningCards'
 import { go } from '../App'
 import { QuestionCard } from '../components/QuestionCard'
 import { formatKoDate, today } from '../lib/date'
-import { logSession, markReviewDone } from '../lib/log'
+import { countReview, logSession, markReviewDone, REVIEW_SET } from '../lib/log'
 import { canAsk, makeQuestion, TEST_LABEL, type Question } from '../lib/questions'
 import { sameAnswer } from '../lib/speech'
 import { dueMistakes, GRADUATE_STREAK, MODEL_CATEGORY, recordMistake, reviewResult } from '../lib/srs'
@@ -34,10 +34,16 @@ export function ReviewPage({ mode }: { mode: 'review' | 'notebook' }) {
 function ReviewSession() {
   const [items, setItems] = useState<Item[] | null>(null)
   const [idx, setIdx] = useState(0)
+  /** 지금 세트가 시작한 위치 (20문제씩 1세트) */
+  const [setStart, setSetStart] = useState(0)
   const [correct, setCorrect] = useState(0)
   const [graduated, setGraduated] = useState(0)
-  const [startedAt] = useState(Date.now())
-  const done = items != null && idx >= items.length
+  const [startedAt, setStartedAt] = useState(Date.now())
+  const [todayCount, setTodayCount] = useState(0)
+  const setEnd = items ? Math.min(setStart + REVIEW_SET, items.length) : 0
+  const setSize = setEnd - setStart
+  const left = items ? items.length - idx : 0
+  const done = items != null && idx >= setEnd
   const timer = useStudyTimer(items != null && items.length > 0 && !done)
 
   useEffect(() => {
@@ -62,12 +68,40 @@ function ReviewSession() {
         }
       }
       setItems(out)
-      // 스피킹 복습 카드의 한국어 해석을 한꺼번에 미리 만들어 둔다
-      prefetchSteps(
-        out.filter((x) => !x.q && (x.m.kind === 'repeat' || x.m.kind === 'conversation' || (x.m.kind === 'writing' && x.m.category === MODEL_CATEGORY))),
-      )
+      setTodayCount((await db.days.get(today()))?.reviewCount ?? 0)
+      prefetchFor(out.slice(0, REVIEW_SET))
     })()
   }, [])
+
+  /** 스피킹 복습 카드의 한국어 해석을 세트 단위로 미리 만들어 둔다 */
+  function prefetchFor(list: Item[]) {
+    prefetchSteps(
+      list.filter((x) => !x.q && (x.m.kind === 'repeat' || x.m.kind === 'conversation' || (x.m.kind === 'writing' && x.m.category === MODEL_CATEGORY))),
+    )
+  }
+
+  async function finishSet(c: number, solved: number, noneLeft: boolean) {
+    // 남은 오답이 20개보다 적어 다 풀었으면 그것도 오늘 복습 완료
+    if (noneLeft) await markReviewDone()
+    await logSession({
+      activity: 'review',
+      startedAt,
+      durationSec: timer.current,
+      correct: c,
+      total: solved,
+      summary: `오답 복습 ${solved}개`,
+    })
+  }
+
+  function nextSet() {
+    const s = idx
+    setSetStart(s)
+    setCorrect(0)
+    setGraduated(0)
+    setStartedAt(Date.now())
+    timer.current = 0
+    prefetchFor(items!.slice(s, s + REVIEW_SET))
+  }
 
   async function onAnswer(ok: boolean, user: string) {
     const it = items![idx]
@@ -84,17 +118,8 @@ function ReviewSession() {
     const c = correct + (ok ? 1 : 0)
     setCorrect(c)
     if (r.graduated) setGraduated(graduated + 1)
-    if (idx + 1 >= items!.length) {
-      await markReviewDone()
-      await logSession({
-        activity: 'review',
-        startedAt,
-        durationSec: timer.current,
-        correct: c,
-        total: items!.length,
-        summary: `오답 복습 ${items!.length}개`,
-      })
-    }
+    setTodayCount(await countReview())
+    if (idx + 1 >= setEnd) await finishSet(c, setEnd - setStart, idx + 1 >= items!.length)
     setIdx(idx + 1)
   }
 
@@ -102,17 +127,8 @@ function ReviewSession() {
   async function skip() {
     const rest = items!.filter((_, i) => i !== idx)
     setItems(rest)
-    if (idx >= rest.length && idx > 0) {
-      await markReviewDone()
-      await logSession({
-        activity: 'review',
-        startedAt,
-        durationSec: timer.current,
-        correct,
-        total: idx,
-        summary: `오답 복습 ${idx}개`,
-      })
-    }
+    // 뒤에 남은 문제가 없어 세트가 여기서 끝나면 기록
+    if (idx >= rest.length && idx > setStart) await finishSet(correct, idx - setStart, true)
   }
 
   if (!items) return null
@@ -135,19 +151,28 @@ function ReviewSession() {
   if (done)
     return (
       <div className="page">
-        <h1>오늘의 복습 완료! ✅</h1>
+        <h1>{left > 0 ? '복습 1세트 완료! ✅' : '오늘의 복습 완료! ✅'}</h1>
         <div className="card">
           <div className="score">
-            {correct} / {items.length}
+            {correct} / {setSize}
           </div>
           <p>
-            오늘 출석이 인정됐어요.
+            {todayCount >= REVIEW_SET || left === 0
+              ? '오늘 복습 루틴을 채웠어요. 출석도 인정됐어요.'
+              : `오늘 ${todayCount}문제 풀었어요. ${REVIEW_SET}문제를 채우면 복습 루틴이 완료돼요.`}
             {graduated > 0 && ` ${graduated}개는 ${GRADUATE_STREAK}번 연속으로 맞혀서 졸업했어요! 🎓`}
           </p>
           <p className="muted">틀린 것은 내일 다시 나와요.</p>
-          <button className="btn big" onClick={() => go('home')}>
-            다음 루틴으로 →
-          </button>
+          <div className="row">
+            <button className="btn big" onClick={() => go('home')}>
+              다음 루틴으로 →
+            </button>
+            {left > 0 && (
+              <button className="btn ghost" onClick={nextSet}>
+                한 세트 더 하기 (남은 오답 {left}개)
+              </button>
+            )}
+          </div>
         </div>
       </div>
     )
@@ -158,25 +183,25 @@ function ReviewSession() {
       <header className="page-head">
         <h1>오늘의 복습</h1>
         <span className="muted">
-          연속 정답 {it.m.streak}/{GRADUATE_STREAK} · 틀린 횟수 {it.m.wrongCount}
+          이번 세트 {idx - setStart + 1}/{setSize} · 남은 오답 {left}개 · 연속 정답 {it.m.streak}/{GRADUATE_STREAK} · 틀린 횟수 {it.m.wrongCount}
         </span>
       </header>
       <div className="bar thin">
-        <div style={{ width: `${(idx / items.length) * 100}%` }} />
+        <div style={{ width: `${((idx - setStart) / setSize) * 100}%` }} />
       </div>
       {it.q ? (
-        <QuestionCard q={it.q} onDone={onAnswer} onSkip={skip} index={idx} total={items.length} />
+        <QuestionCard q={it.q} onDone={onAnswer} onSkip={skip} index={idx - setStart} total={setSize} />
       ) : it.li && it.m.kind === 'dictation' ? (
-        <DictationCard key={it.m.id} item={it.li} accent="US" index={idx} total={items.length} onDone={(ok, u) => onAnswer(ok, u)} />
+        <DictationCard key={it.m.id} item={it.li} accent="US" index={idx - setStart} total={setSize} onDone={(ok, u) => onAnswer(ok, u)} />
       ) : it.li && it.m.kind === 'repeat' && it.m.category !== MODEL_CATEGORY ? (
         // 따라 말하기에서 틀린 문장은 그대로 듣고 따라 말하기
-        <RepeatCard key={it.m.id} item={it.li} index={idx} total={items.length} onDone={(ok, u) => onAnswer(ok, u)} />
+        <RepeatCard key={it.m.id} item={it.li} index={idx - setStart} total={setSize} onDone={(ok, u) => onAnswer(ok, u)} />
       ) : it.m.kind === 'repeat' || it.m.kind === 'conversation' || (it.m.kind === 'writing' && it.m.category === MODEL_CATEGORY) ? (
-        <RecallCard key={it.m.id} m={it.m} li={it.li} index={idx} total={items.length} onDone={onAnswer} />
+        <RecallCard key={it.m.id} m={it.m} li={it.li} index={idx - setStart} total={setSize} onDone={onAnswer} />
       ) : it.si ? (
-        <BuildSentenceCard key={it.m.id} item={it.si} index={idx} total={items.length} onDone={onAnswer} />
+        <BuildSentenceCard key={it.m.id} item={it.si} index={idx - setStart} total={setSize} onDone={onAnswer} />
       ) : it.li && it.m.kind === 'response' ? (
-        <ResponseCard key={it.m.id} item={it.li} accent="US" index={idx} total={items.length} onDone={onAnswer} />
+        <ResponseCard key={it.m.id} item={it.li} accent="US" index={idx - setStart} total={setSize} onDone={onAnswer} />
       ) : (
         <RewriteCard key={it.m.id} m={it.m} onDone={onAnswer} />
       )}

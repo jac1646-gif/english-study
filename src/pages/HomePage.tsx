@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { go } from '../App'
 import { formatKoDate, formatMinutes, today } from '../lib/date'
-import { ATTEND_MIN_SEC, computeStreak, isAttended } from '../lib/log'
+import { ATTEND_MIN_SEC, computeStreak, isAttended, REVIEW_SET } from '../lib/log'
 import { setSetting, useSettings } from '../lib/settings'
 import { dueMistakes } from '../lib/srs'
 import { graduationStatus, routineFor, STAGE_NAME } from '../lib/stage'
@@ -60,9 +60,10 @@ export function HomePage() {
 
   function status(key: string): { text: string; done: boolean } {
     if (key === 'review') {
-      if (reviewDone) return { text: '완료', done: true }
+      if (reviewDone) return { text: due!.length ? `완료 · 더 풀 수 있는 오답 ${due!.length}개` : '완료', done: true }
       if (due!.length === 0) return { text: '오늘 복습할 오답이 없어요', done: true }
-      return { text: `복습할 것 ${due!.length}개`, done: false }
+      const n = day?.reviewCount ?? 0
+      return { text: `오늘 ${n} / ${Math.min(REVIEW_SET, n + due!.length)}문제 · 남은 오답 ${due!.length}개`, done: false }
     }
     if (key === 'words') {
       if (wordsDone) return { text: '완료', done: true }
@@ -156,7 +157,7 @@ export function HomePage() {
             {attended ? '출석 완료 ✅' : '아직이에요'}
           </div>
           <div className="muted small">
-            복습을 끝내거나 30분 이상 공부하면 출석이에요
+            복습 20문제를 풀거나 30분 이상 공부하면 출석이에요
           </div>
         </div>
         <div className="card stat">

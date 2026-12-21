@@ -181,7 +181,7 @@ export function RankingPage() {
         <h2>점수 얻는 방법</h2>
         <ul className="score-rules">
           <li>
-            <b>출석</b> 하루 +{R.attend}점 <span className="muted small">(복습을 끝내거나 30분 이상 공부)</span>
+            <b>출석</b> 하루 +{R.attend}점 <span className="muted small">(복습 20문제를 풀거나 30분 이상 공부)</span>
           </li>
           <li>
             <b>공부 시간</b> 5분마다 +{R.per5min}점 <span className="muted small">(하루 최대 {R.timeCap}점)</span>

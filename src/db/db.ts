@@ -99,6 +99,8 @@ export interface Day {
   studySec: number
   reviewDone: 0 | 1
   restPass: 0 | 1
+  /** 오늘 복습에서 푼 문제 수 (20문제 = 루틴 1세트) */
+  reviewCount?: number
 }
 
 /** 리스닝 문제 (받아쓰기 문장 / 응답 고르기) */
