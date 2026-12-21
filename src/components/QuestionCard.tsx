@@ -17,6 +17,10 @@ export function QuestionCard({ q, onDone, onSkip, index, total }: Props) {
   const [result, setResult] = useState<null | { correct: boolean; user: string }>(null)
   /** 빈칸 문제에서 동의어를 적었을 때 알려 줄 단어 */
   const [synHint, setSynHint] = useState<string | null>(null)
+  /** 듣고 쓰기: 먼저 적은 철자 (그다음 뜻을 고른다) */
+  const [spelled, setSpelled] = useState<string | null>(null)
+  const [spellOk, setSpellOk] = useState(true)
+  const [meaningPick, setMeaningPick] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const nextRef = useRef<HTMLButtonElement>(null)
 
@@ -24,6 +28,9 @@ export function QuestionCard({ q, onDone, onSkip, index, total }: Props) {
     setInput('')
     setResult(null)
     setSynHint(null)
+    setSpelled(null)
+    setSpellOk(true)
+    setMeaningPick(null)
     if (q.type === 'listen') setTimeout(() => speak(q.word.word, 0.8), 250)
     setTimeout(() => inputRef.current?.focus(), 50)
   }, [q])
@@ -34,6 +41,11 @@ export function QuestionCard({ q, onDone, onSkip, index, total }: Props) {
 
   function check(user: string) {
     if (result) return
+    if (q.meaningChoices && spelled == null) {
+      // 듣고 쓰기 1단계: 철자만 받아 두고 뜻 고르기로 넘어간다 (정답은 아직 안 보여 줌)
+      setSpelled(user.trim())
+      return
+    }
     const correct =
       q.choices ? user === q.answer : sameAnswer(user, q.answer)
     if (!correct && (q.type === 'blank' || q.type === 'ko2en')) {
@@ -47,6 +59,16 @@ export function QuestionCard({ q, onDone, onSkip, index, total }: Props) {
       }
     }
     setResult({ correct, user })
+  }
+
+  /** 듣고 쓰기 2단계: 뜻을 고르면 철자와 뜻을 함께 채점 */
+  function pickMeaning(m: string) {
+    if (result || spelled == null) return
+    const okSpell = sameAnswer(spelled, q.word.word)
+    const okMeaning = m === q.word.meaning
+    setSpellOk(okSpell)
+    setMeaningPick(m)
+    setResult({ correct: okSpell && okMeaning, user: `${spelled} / ${m}` })
   }
 
   return (
@@ -136,17 +158,38 @@ export function QuestionCard({ q, onDone, onSkip, index, total }: Props) {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="영어로 입력하고 Enter"
-            disabled={!!result}
+            disabled={!!result || spelled != null}
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}
           />
-          {!result && (
+          {!result && spelled == null && (
             <button className="btn" type="submit">
               확인
             </button>
           )}
         </form>
+      )}
+
+      {q.meaningChoices && spelled != null && (
+        <>
+          <div className="muted small">{result ? '뜻' : '이제 이 단어의 뜻을 고르세요.'}</div>
+          <div className="choices">
+            {q.meaningChoices.map((c, i) => {
+              let cls = 'choice'
+              if (result) {
+                if (c === q.word.meaning) cls += ' right'
+                else if (c === meaningPick) cls += ' wrong'
+              }
+              return (
+                <button key={c} className={cls} onClick={() => pickMeaning(c)} disabled={!!result}>
+                  <span className="num">{i + 1}</span> {c}
+                </button>
+              )
+            })}
+          </div>
+          {!result && <ChoiceKeys n={q.meaningChoices.length} onPick={(i) => pickMeaning(q.meaningChoices![i])} />}
+        </>
       )}
 
       {synHint && !result && (
@@ -163,7 +206,18 @@ export function QuestionCard({ q, onDone, onSkip, index, total }: Props) {
       {result && (
         <div className={`feedback ${result.correct ? 'ok' : 'no'}`}>
           <div className="fb-title">{result.correct ? '정답이에요! 👍' : '아쉬워요. 오답 노트에 넣어둘게요.'}</div>
-          {!result.correct && (
+          {!result.correct && q.meaningChoices && (
+            <div>
+              철자 {spellOk ? '✅' : '❌'} · 뜻 {meaningPick === q.word.meaning ? '✅' : '❌'}
+              {!spellOk && (
+                <span className="muted">
+                  {' '}
+                  · 내가 쓴 철자: {spelled}
+                </span>
+              )}
+            </div>
+          )}
+          {!result.correct && !q.meaningChoices && (
             <div>
               정답: <b>{q.choices ? q.answer : q.word.word}</b>
               {!q.choices && result.user && (

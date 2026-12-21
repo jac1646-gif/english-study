@@ -7,12 +7,14 @@ export interface Question {
   choices?: string[]
   /** 빈칸 문제의 문장 */
   blankSentence?: string
+  /** 듣고 쓰기: 철자를 쓴 뒤 고르는 뜻 보기 */
+  meaningChoices?: string[]
 }
 
 export const TEST_LABEL: Record<TestType, string> = {
   en2ko: '영어 → 한국어',
   ko2en: '한국어 → 영어',
-  listen: '듣고 쓰기',
+  listen: '듣고 쓰기 + 뜻',
   blank: '빈칸 채우기',
   synonym: '동의어 고르기',
 }
@@ -50,16 +52,23 @@ export function canAsk(word: Word, type: TestType): boolean {
   return !!word.example && makeBlank(word.example, word.word) != null
 }
 
+/** 뜻 보기 4개: 같은 품사에서 오답 보기를 골라 헷갈리게 만든다 */
+function meaningOptions(word: Word, pool: Word[]): string[] {
+  const cand = shuffle(pool.filter((w) => w.id !== word.id && w.meaning !== word.meaning))
+  const same = cand.filter((w) => w.pos === word.pos)
+  const picked = [...same, ...cand].filter(
+    (w, i, a) => a.findIndex((x) => x.meaning === w.meaning) === i,
+  )
+  const others = picked.slice(0, 3).map((w) => w.meaning)
+  return shuffle([word.meaning, ...others])
+}
+
 export function makeQuestion(word: Word, type: TestType, pool: Word[]): Question {
   if (type === 'en2ko') {
-    // 같은 품사에서 오답 보기를 골라 헷갈리게 만든다
-    const cand = shuffle(pool.filter((w) => w.id !== word.id && w.meaning !== word.meaning))
-    const same = cand.filter((w) => w.pos === word.pos)
-    const picked = [...same, ...cand].filter(
-      (w, i, a) => a.findIndex((x) => x.meaning === w.meaning) === i,
-    )
-    const others = picked.slice(0, 3).map((w) => w.meaning)
-    return { type, word, answer: word.meaning, choices: shuffle([word.meaning, ...others]) }
+    return { type, word, answer: word.meaning, choices: meaningOptions(word, pool) }
+  }
+  if (type === 'listen') {
+    return { type, word, answer: word.word, meaningChoices: meaningOptions(word, pool) }
   }
   if (type === 'synonym') {
     const mine = synonymsOf(word)
