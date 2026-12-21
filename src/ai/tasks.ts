@@ -1,6 +1,7 @@
 import { db, type Word } from '../db/db'
 import { getProvider, getSettings } from '../lib/settings'
 import { generateJson } from './provider'
+import { addNewListening, addNewSentences } from '../lib/dedupe'
 
 const SYSTEM =
   '너는 한국인 영어 초보 학습자를 돕는 친절한 영어 선생님이야. 설명은 항상 한국어로 해.'
@@ -105,8 +106,7 @@ JSON 형식: {"items":[{"text":"...","ko":"...","topic":"..."}]}`,
         correct: 0,
         createdAt: now + i,
       }))
-    await db.listening.bulkAdd(rows)
-    return rows.length
+    return addNewListening(rows)
   }
   const out = await generateJson<{
     items: { prompt: string; ko: string; answer: string; wrong: string[]; why: string }[]
@@ -139,8 +139,7 @@ JSON 형식: {"items":[{"prompt":"...","ko":"...","answer":"...","wrong":["...",
       correct: 0,
       createdAt: now + i,
     }))
-  await db.listening.bulkAdd(rows)
-  return rows.length
+  return addNewListening(rows)
 }
 
 export const WRITING_CATEGORIES = [
@@ -278,8 +277,7 @@ JSON 형식: {"items":[{"context":"...","answer":"...","ko":"...","extra":"..."}
       correct: 0,
       createdAt: now + i,
     }))
-  await db.sentences.bulkAdd(rows)
-  return rows.length
+  return addNewSentences(rows)
 }
 
 export interface InterviewAnswerFeedback {

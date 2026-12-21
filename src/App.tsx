@@ -3,7 +3,7 @@ import { MockPage } from './pages/MockPage'
 import { RankingPage } from './pages/RankingPage'
 import { startDriveSync } from './lib/gdrive'
 import { AiLoading } from './components/AiLoading'
-import { seedExtraContentIfNeeded, seedIfNeeded, seedIntermediateContentIfNeeded, seedIntermediateIfNeeded, seedListeningIfNeeded, seedWritingIfNeeded } from './db/seed'
+import { seedBankIfNeeded, seedExtraContentIfNeeded, seedIfNeeded, seedIntermediateContentIfNeeded, seedIntermediateIfNeeded, seedListeningIfNeeded, seedWritingIfNeeded } from './db/seed'
 import { NavIcon, type NavIconName } from './components/NavIcon'
 import { VolumeControl } from './components/VolumeControl'
 import { HomePage } from './pages/HomePage'
@@ -87,6 +87,7 @@ export default function App() {
       .then(seedIntermediateIfNeeded)
       .then(seedIntermediateContentIfNeeded)
       .then(seedExtraContentIfNeeded)
+      .then(seedBankIfNeeded)
       .then(() => {
         setReady(true)
         startDriveSync()

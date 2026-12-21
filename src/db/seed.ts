@@ -4,7 +4,12 @@ import { DICTATION_2, RESPONSES_2, SENTENCES_2 } from '../data/intermediateConte
 import { DICTATION_1_MORE, REPEAT_1, REPEAT_2, RESPONSES_1_MORE, SENTENCES_1_MORE } from '../data/extraContent'
 import { DICTATION, RESPONSES } from '../data/listening'
 import { SENTENCES } from '../data/writing'
-import { db } from './db'
+import { DICTATION_1_B, REPEAT_1_B, RESPONSES_1_B, SENTENCES_1_B } from '../data/bank1'
+import { DICTATION_2_B, REPEAT_2_B, RESPONSES_2_B, SENTENCES_2_B } from '../data/bank2'
+import type { DictationSeed, ResponseSeed } from '../data/listening'
+import type { SentenceSeed } from '../data/writing'
+import { addNewListening, addNewSentences, mergeDuplicateItems } from '../lib/dedupe'
+import { db, type ListenItem, type SentenceItem } from './db'
 
 /**
  * 1: 초보용 생활 단어 340개
@@ -236,4 +241,45 @@ export async function seedExtraContentIfNeeded(): Promise<void> {
     await db.sentences.bulkAdd(SENTENCES_1_MORE.map((x, i) => ({ ...x, ...base, level: 1 as const, createdAt: now + i })))
     await db.settings.put({ key: 'extraContentSeed', value: EXTRA_CONTENT_VERSION })
   })
+}
+
+const BANK_VERSION = 1
+
+/**
+ * 영역마다 100문제 이상이 되도록 추가 문제를 넣는다 (이미 있는 문장은 건너뜀).
+ * 같은 문장이 두 번 들어 있던 기록도 하나로 합친다.
+ */
+export async function seedBankIfNeeded(): Promise<void> {
+  const v = ((await db.settings.get('bankSeed'))?.value as number | undefined) ?? 0
+  if (v >= BANK_VERSION) return
+  const now = Date.now()
+  const base = { source: 'core' as const, seen: 0, correct: 0 }
+  const lines = (type: 'dictation' | 'repeat', list: DictationSeed[], level: 1 | 2): ListenItem[] =>
+    list.map((d, i) => ({ ...base, type, text: d.text, ko: d.ko, topic: d.topic, level, createdAt: now + i }))
+  const responses = (list: ResponseSeed[], level: 1 | 2): ListenItem[] =>
+    list.map((r, i) => ({
+      ...base,
+      type: 'response' as const,
+      text: r.prompt,
+      ko: r.ko,
+      answer: r.answer,
+      distractors: [...r.wrong],
+      why: r.why,
+      level,
+      createdAt: now + i,
+    }))
+  const sentences = (list: SentenceSeed[], level: 1 | 2): SentenceItem[] =>
+    list.map((x, i) => ({ ...x, ...base, level, createdAt: now + i }))
+
+  await mergeDuplicateItems()
+  await addNewListening([
+    ...lines('dictation', DICTATION_1_B, 1),
+    ...lines('repeat', REPEAT_1_B, 1),
+    ...responses(RESPONSES_1_B, 1),
+    ...lines('dictation', DICTATION_2_B, 2),
+    ...lines('repeat', REPEAT_2_B, 2),
+    ...responses(RESPONSES_2_B, 2),
+  ])
+  await addNewSentences([...sentences(SENTENCES_1_B, 1), ...sentences(SENTENCES_2_B, 2)])
+  await db.settings.put({ key: 'bankSeed', value: BANK_VERSION })
 }
