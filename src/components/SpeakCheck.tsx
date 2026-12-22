@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { checkPronunciation, type PronFeedback } from '../ai/tasks'
 import { gradeDictation, type DictationResult } from '../lib/dictation'
-import { startRecording, toWavBase64 } from '../lib/recorder'
+import { startRecording, toWavBase64, warmMic } from '../lib/recorder'
 import { getSettings } from '../lib/settings'
 import { speak } from '../lib/speech'
 import { listen } from '../lib/stt'
@@ -36,20 +36,32 @@ export function useSpeakCheck(expected: string, pass: number, onFinal: (a: Attem
   const final = useRef(onFinal)
   final.current = onFinal
   const alive = useRef(true)
+  const [preparing, setPreparing] = useState(false)
   useEffect(() => {
     alive.current = true
+    const release = warmMic()
     return () => {
       alive.current = false
       rec.current?.stop()
+      release()
     }
   }, [])
 
-  function start() {
+  async function start() {
+    if (preparing || recording) return
     setErr(null)
     setLive('')
-    setRecording(true)
     if ('speechSynthesis' in window) speechSynthesis.cancel()
+    // 녹음이 실제로 시작된 뒤에 '말하세요' 상태로 바꾼다 (앞부분이 빠지지 않게)
+    setPreparing(true)
     const audio = startRecording()
+    await audio.ready
+    if (!alive.current) {
+      void audio.stop()
+      return
+    }
+    setPreparing(false)
+    setRecording(true)
     rec.current = listen({
       untilStop: true,
       expected,
@@ -108,7 +120,7 @@ export function useSpeakCheck(expected: string, pass: number, onFinal: (a: Attem
     final.current(p.a)
   }
 
-  return { recording, checking: checking != null, progress: checking, skip, live, err, last, start, stop: () => rec.current?.stop() }
+  return { preparing, recording, checking: checking != null, progress: checking, skip, live, err, last, start, stop: () => rec.current?.stop() }
 }
 
 /** 내가 말한 결과: 인식된 단어, 내 목소리, AI 발음 교정 */

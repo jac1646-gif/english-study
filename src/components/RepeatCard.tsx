@@ -80,8 +80,8 @@ export function RepeatCard({
                   <span className="mic-dot" /> 다 말했어요
                 </button>
               ) : (
-                <button className="mic-btn" onClick={sc.start}>
-                  🎤 {tries === 0 ? '말하기' : '다시 말하기'}
+                <button className="mic-btn" onClick={sc.start} disabled={sc.preparing}>
+                  🎤 {sc.preparing ? '마이크 준비 중…' : tries === 0 ? '말하기' : '다시 말하기'}
                 </button>
               )}
               <span className="muted small">남은 기회 {MAX_TRIES - tries}번</span>
