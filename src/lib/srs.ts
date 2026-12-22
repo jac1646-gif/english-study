@@ -7,7 +7,7 @@ export const MODEL_CATEGORY = '모범 답변'
 /** 간격 반복: 1일, 3일, 7일, 14일 뒤 */
 export const INTERVALS = [1, 3, 7, 14]
 /** 연속 정답 몇 번이면 졸업 */
-export const GRADUATE_STREAK = 3
+export const GRADUATE_STREAK = 2
 
 export interface NewMistake {
   kind: MistakeKind

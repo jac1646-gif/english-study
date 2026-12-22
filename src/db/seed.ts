@@ -9,6 +9,7 @@ import { DICTATION_2_B, REPEAT_2_B, RESPONSES_2_B, SENTENCES_2_B } from '../data
 import type { DictationSeed, ResponseSeed } from '../data/listening'
 import type { SentenceSeed } from '../data/writing'
 import { addNewListening, addNewSentences, mergeDuplicateItems } from '../lib/dedupe'
+import { GRADUATE_STREAK } from '../lib/srs'
 import { db, type ListenItem, type SentenceItem } from './db'
 
 /**
@@ -282,4 +283,16 @@ export async function seedBankIfNeeded(): Promise<void> {
   ])
   await addNewSentences([...sentences(SENTENCES_1_B, 1), ...sentences(SENTENCES_2_B, 2)])
   await db.settings.put({ key: 'bankSeed', value: BANK_VERSION })
+}
+
+/** 졸업 기준이 3연속 → 2연속으로 바뀜: 이미 2번 연속 맞힌 오답은 바로 졸업 처리 (한 번만) */
+export async function applyGraduateRuleIfNeeded(): Promise<void> {
+  const v = ((await db.settings.get('graduateRule'))?.value as number | undefined) ?? 3
+  if (v <= GRADUATE_STREAK) return
+  await db.transaction('rw', db.mistakes, db.settings, async () => {
+    await db.mistakes
+      .filter((m) => !m.graduated && m.streak >= GRADUATE_STREAK)
+      .modify({ graduated: 1 })
+    await db.settings.put({ key: 'graduateRule', value: GRADUATE_STREAK })
+  })
 }
