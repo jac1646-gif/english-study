@@ -3,23 +3,27 @@ import type { PDFDocumentProxy } from 'pdfjs-dist'
 import type { Mistake } from '../db/db'
 import { go } from '../App'
 import { KNOWN_PAGES } from '../data/bookIndex'
+import { pageArea, pageOfQuestion } from '../data/bookSpots'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Player, ScriptPlayer, tracksFor, useTracks } from './BookAudio'
 import { bookDb } from './bookDb'
-import { parseBookKey, sameBookAnswer } from './grade'
+import { answerText, checkAnswer, isFilled, isPicked, parseBookKey, sameBookAnswer } from './grade'
 import { PageCanvas } from './PageCanvas'
 import { savedPdf } from './pdf'
+import { hasSpots, SpotLayer } from './SpotLayer'
 
 /** 책에서 틀린 문제 복습: 그 쪽을 다시 펴서 같은 방식으로 푼다 */
 export function BookReviewCard({ m, head, onDone, onSkip }: { m: Mistake; head: string; onDone: (ok: boolean, user: string) => void; onSkip: () => void }) {
   const ref = parseBookKey(m.quizKey)
   const [doc, setDoc] = useState<PDFDocumentProxy | null | undefined>(undefined)
-  const [page, setPage] = useState(ref?.from ?? 1)
+  const [page, setPage] = useState(() => (ref ? (ref.unit && pageOfQuestion(ref.from, ref.to, ref.q)) || ref.from : 1))
   const [mine, setMine] = useState('')
   const [shown, setShown] = useState(false)
   const [box, setBox] = useState<HTMLDivElement | null>(null)
   const [width, setWidth] = useState(0)
   const tracks = useTracks()
+  // 단어 카드를 눌러 만든 문장은 저장해 둔 정답표로 견준다
+  const key = useLiveQuery(async () => (ref ? ((await bookDb.keys.get(ref.key))?.items[ref.q] ?? null) : null), [m.quizKey])
   const linked = useLiveQuery(() => bookDb.pages.get(page).then((p) => p?.tracks ?? []), [page])
 
   useEffect(() => {
@@ -44,20 +48,44 @@ export function BookReviewCard({ m, head, onDone, onSkip }: { m: Mistake; head: 
         </div>
       </div>
     )
-  const ok = sameBookAnswer(mine, m.answer)
-  const here = tracksFor(page, doc.numPages === KNOWN_PAGES, tracks ?? [], linked)
+  const known = doc.numPages === KNOWN_PAGES
+  // 답이 문장인데 정답표가 없으면(다른 컴퓨터) 글자로 쓰게 한다
+  const onPage = known && !!ref.unit && hasSpots(page) && (ref.choice || !!key?.order || !/ /.test(m.answer.trim()))
+  // 정답 없이 맞음·틀림만 눌러 둔 문제는 해설 쪽을 펴고 직접 고르게 한다
+  const self = !m.answer
+  const area = known ? pageArea(page) : undefined
+  const ok = isPicked(mine) ? !!key && checkAnswer(mine, key) : sameBookAnswer(mine, m.answer) || (!!key?.word && sameBookAnswer(mine, key.word))
+  const here = tracksFor(page, known, tracks ?? [], linked)
   return (
     <div className="card question window blue">
       <span className="tag">내 책 · {head}</span>
       <h2>{m.prompt}</h2>
       {here.map((t) => <Player key={t.id} track={t} />)}
       {ref.unit?.audio && here.length === 0 && <ScriptPlayer unit={ref.unit} only={ref.q} />}
-      <div ref={setBox} className="bk-review-page">{width > 0 && <PageCanvas doc={doc} page={page} width={width} />}</div>
-      {ref.to > ref.from && (
+      <div ref={setBox} className="bk-review-page">
+        {width > 0 && (
+          <PageCanvas doc={doc} page={page} width={width / (area?.[2] ?? 1)} area={area}>
+            {onPage
+              ? (canvas) => (
+                  <SpotLayer
+                    page={page}
+                    width={width / (area?.[2] ?? 1)}
+                    canvas={canvas}
+                    only={ref.q}
+                    answers={{ [ref.q]: mine }}
+                    results={shown && !self ? { [ref.q]: { ok, answer: m.answer } } : {}}
+                    onAnswer={(_, v) => !shown && setMine(v)}
+                  />
+                )
+              : undefined}
+          </PageCanvas>
+        )}
+      </div>
+      {ref.to > ref.from && !(shown && self) && (
         <div className="bk-mini-row">
           <button className="btn ghost small-btn" disabled={page <= ref.from} onClick={() => setPage(page - 1)}>← 앞쪽</button>
           <button className="btn ghost small-btn" disabled={page >= ref.to} onClick={() => setPage(page + 1)}>뒤쪽 →</button>
-          <span className="muted small">{ref.q}번 문제가 있는 쪽을 펴 주세요 ({page - ref.from + 1}/{ref.to - ref.from + 1})</span>
+          <span className="muted small">{ref.unit && known ? '지문이 다른 쪽에 있으면 넘겨 보세요' : `${ref.q}번 문제가 있는 쪽을 펴 주세요`} ({page - ref.from + 1}/{ref.to - ref.from + 1})</span>
         </div>
       )}
       <div className="bk-q">
@@ -70,19 +98,32 @@ export function BookReviewCard({ m, head, onDone, onSkip }: { m: Mistake; head: 
               </button>
             ))}
           </div>
+        ) : isPicked(mine) ? (
+          <span className="small">책 위에서 단어를 눌러 문장을 만들고 있어요.</span>
         ) : (
           <input value={mine} readOnly={shown} onChange={(e) => setMine(e.target.value)} placeholder="답" autoCapitalize="off" spellCheck={false} aria-label="답" />
         )}
       </div>
       {!shown ? (
-        <button className="btn" disabled={!mine.trim()} onClick={() => setShown(true)}>채점하기</button>
+        <button className="btn" disabled={!isFilled(mine)} onClick={() => {
+          setShown(true)
+          if (self && ref.unit) setPage(ref.unit.ans[0])
+        }}>{self ? '해설 보고 맞춰 보기' : '채점하기'}</button>
+      ) : self ? (
+        <div className="feedback">
+          <div>책의 해설과 견줘 보고 골라 주세요.</div>
+          <div className="row">
+            <button className="btn" onClick={() => onDone(true, answerText(mine))}>맞았어요</button>
+            <button className="btn ghost" onClick={() => onDone(false, answerText(mine))}>틀렸어요</button>
+          </div>
+        </div>
       ) : (
         <div className="feedback">
           <div>{ok ? '맞았어요! ⭕' : <>정답은 <b>{m.answer}</b>예요.</>}</div>
           {m.note && <div className="muted note-text">{m.note}</div>}
           <div className="row">
-            <button className="btn" onClick={() => onDone(ok, mine)}>다음 →</button>
-            {!ok && !ref.choice && <button className="btn ghost" onClick={() => onDone(true, mine)}>맞은 걸로 할게요</button>}
+            <button className="btn" onClick={() => onDone(ok, answerText(mine, key ?? undefined))}>다음 →</button>
+            {!ok && !ref.choice && <button className="btn ghost" onClick={() => onDone(true, answerText(mine, key ?? undefined))}>맞은 걸로 할게요</button>}
           </div>
         </div>
       )}

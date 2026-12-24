@@ -1,22 +1,30 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
-import { bookDb, patchPage } from '../book/bookDb'
+import { bookDb, patchPage, type Stroke } from '../book/bookDb'
 import { AudioTab } from '../book/BookAudio'
 import { BookDriveBox, BookDriveLine } from '../book/BookDriveBox'
 import { importFiles } from '../book/importer'
 import { PageCanvas, type Tool } from '../book/PageCanvas'
 import { closePdf, savedPdf } from '../book/pdf'
 import { SheetTab } from '../book/SheetTab'
+import { SolveBar } from '../book/SolveBar'
+import { hasSpots, SpotLayer } from '../book/SpotLayer'
 import { AskTab, NoteTab, WordTab } from '../book/SideTabs'
+import { useSheet } from '../book/useSheet'
 import { BOOK_CHAPTERS, KNOWN_PAGES, printedPage, unitAt } from '../data/bookIndex'
+import { pageArea, type Box } from '../data/bookSpots'
 import { BOOK_RESTORED } from '../lib/backup'
 import { syncBook } from '../lib/bookDrive'
 import { logSession } from '../lib/log'
 import { useStudyTimer } from '../lib/useStudyTimer'
 
 const LAST = 'bookLastPage'
-const ZOOM = 'bookZoom'
+const VIEW = 'bookView'
+const SIDE = 'bookSide'
+/** 여백을 빼고 키울 때 쪽 전체의 최대 너비 */
+const MAX_WIDTH = 1150
+const GAP = 10
 function load(key: string, def: number): number {
   try {
     return Number(localStorage.getItem(key)) || def
@@ -150,13 +158,38 @@ const INKS: { tool: Tool; color: string; label: string }[] = [
   { tool: 'pen', color: '#2a2aa8', label: '파란 펜' },
 ]
 
+/** 한눈에: 한 쪽이 화면에 다 들어오게 / 두 쪽: 펼친 책처럼 / 크게: 너비에 맞추고 스크롤 */
+type ViewMode = 1 | 2 | 3
+const VIEWS: { id: ViewMode; label: string }[] = [
+  { id: 1, label: '한눈에' },
+  { id: 2, label: '두 쪽' },
+  { id: 3, label: '크게' },
+]
+
+/** 보여 줄 부분: 여백은 빼되, 여백에 적은 필기는 가리지 않는다 */
+function areaWith([x, y, w, h]: Box, strokes: Stroke[] = []): Box {
+  let [x2, y2] = [x + w, y + h]
+  for (const s of strokes)
+    s.pts.forEach((v, i) => {
+      if (i % 2) [y, y2] = [Math.min(y, v - 0.015), Math.max(y2, v + 0.015)]
+      else [x, x2] = [Math.min(x, v - 0.01), Math.max(x2, v + 0.01)]
+    })
+  ;[x, y] = [Math.max(0, x), Math.max(0, y)]
+  return [x, y, Math.min(1, x2) - x, Math.min(1, y2) - y]
+}
+
 function Reader({ doc, initialPage, reopen }: { doc: PDFDocumentProxy; initialPage?: number; reopen: () => void }) {
   const total = doc.numPages
   const known = total === KNOWN_PAGES
   const clamp = (p: number) => Math.max(1, Math.min(total, Math.round(p)))
   const [page, setPage] = useState(() => clamp(initialPage || load(LAST, 1)))
   const [typed, setTyped] = useState<string | null>(null)
-  const [zoom, setZoom] = useState(() => load(ZOOM, 1))
+  const [mode, setMode] = useState(() => load(VIEW, 1) as ViewMode)
+  const [zoom, setZoom] = useState(1)
+  /** 넓은 화면에서 오른쪽 칸을 펴 두었는지 */
+  const [side, setSide] = useState(() => load(SIDE, 1) === 1)
+  /** 책 위에서 해설을 펴 둔 문제 */
+  const [focus, setFocus] = useState<{ key: string; q: number } | null>(null)
   const [tab, setTab] = useState<Tab>('sheet')
   /** 휴대폰에서 아래 창을 열었는지 */
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -164,11 +197,21 @@ function Reader({ doc, initialPage, reopen }: { doc: PDFDocumentProxy; initialPa
   const [ink, setInk] = useState<{ tool: Tool; color: string }>({ tool: 'none', color: '#ffd23f' })
   /** 정답 쪽을 보러 갔을 때 돌아올 쪽 */
   const [back, setBack] = useState<number | null>(null)
-  const [width, setWidth] = useState(0)
+  const [box, setBox] = useState({ w: 0, h: 0 })
+  const [ratio, setRatio] = useState(1.414)
+  const [inkOpen, setInkOpen] = useState(false)
   const view = useRef<HTMLDivElement>(null)
 
-  const info = useLiveQuery(async () => ({ page, data: await bookDb.pages.get(page) }), [page])
-  const cur = info?.page === page ? info.data : undefined
+  // 펼친 책은 짝수 쪽이 왼쪽
+  const two = mode === 2 && box.w >= 640
+  const left = two ? page - (page % 2) : page
+  const shown = two ? [left, left + 1].filter((p) => p >= 1 && p <= total) : [page]
+  const info = useLiveQuery(async () => {
+    const list = await bookDb.pages.bulkGet([left, left + 1])
+    return { left, list }
+  }, [left])
+  const noteOf = (p: number) => (info?.left === left ? info.list[p - left] : undefined)
+  const cur = noteOf(page)
   const notes = useLiveQuery(() => bookDb.pages.filter((p) => !!p.marked || !!p.note?.trim()).toArray()) ?? []
 
   // 답안지는 정답 쪽에 있는 동안에도 풀던 문제 것을 그대로 보여 준다
@@ -176,8 +219,21 @@ function Reader({ doc, initialPage, reopen }: { doc: PDFDocumentProxy; initialPa
   const unit = known ? unitAt(sheetPage) : null
   const pageUnit = known ? unitAt(page) : null
 
-  const timer = useStudyTimer()
   const log = useRef({ at: Date.now(), correct: 0, total: 0, first: page, last: page })
+  const onGraded = useCallback((c: number, n: number) => {
+    log.current.correct += c
+    log.current.total += n
+  }, [])
+  const unitOf = (p: number) => (known ? unitAt(p) : null)
+  const keyOf = (p: number) => unitOf(p)?.id ?? `p${p}`
+  // 두 쪽을 펴면 쪽마다 다른 답안지일 수 있다
+  const leftSheet = back ?? Math.max(1, left)
+  const rightSheet = two ? Math.min(total, left + 1) : leftSheet
+  const sheets = [useSheet(doc, leftSheet, unitOf(leftSheet), onGraded), useSheet(doc, rightSheet, unitOf(rightSheet), onGraded)]
+  const apiOf = (p: number) => sheets.find((a) => a?.key === keyOf(p)) ?? null
+  const api = apiOf(sheetPage)
+
+  const timer = useStudyTimer()
   useEffect(() => {
     keep(LAST, page)
     log.current.first = Math.min(log.current.first, page)
@@ -201,7 +257,7 @@ function Reader({ doc, initialPage, reopen }: { doc: PDFDocumentProxy; initialPa
   useEffect(() => {
     const el = view.current
     if (!el) return
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth - 2))
+    const ro = new ResizeObserver(() => setBox({ w: el.offsetWidth - 4, h: el.offsetHeight - 4 }))
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
@@ -217,25 +273,45 @@ function Reader({ doc, initialPage, reopen }: { doc: PDFDocumentProxy; initialPa
     const h = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
       if (e.ctrlKey || e.metaKey || e.altKey || t.closest('input, textarea, select, audio')) return
-      if (e.key === 'ArrowRight' || e.key === 'PageDown') turn(page + 1)
-      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') turn(page - 1)
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') turn(two ? left + 2 : page + 1)
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') turn(two ? left - 2 : page - 1)
       else return
       e.preventDefault()
     }
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
-  }, [page, turn])
+  }, [page, turn, two, left])
 
   /** 정답 쪽 펴기: 돌아올 곳을 기억한다 */
   function peek(p: number) {
     setBack(back ?? page)
     setPage(clamp(p))
   }
-  function setZ(z: number) {
-    const v = Math.max(0.6, Math.min(2.6, +z.toFixed(2)))
-    setZoom(v)
-    keep(ZOOM, v)
+  function pickMode(m: ViewMode) {
+    setMode(m)
+    keep(VIEW, m)
+    setZoom(1)
+    // 두 쪽은 넓게 보려고 고르는 것이라 옆 칸을 접는다
+    if (m === 2) setSide(false)
+    else if (mode === 2) setSide(load(SIDE, 1) === 1)
   }
+  function openSide(v: boolean) {
+    setSide(v)
+    if (mode !== 2) keep(SIDE, v ? 1 : 2)
+  }
+
+  const drawing = ink.tool !== 'none'
+  const areaOf = (p: number): Box => (!known || drawing ? [0, 0, 1, 1] : areaWith(pageArea(p), noteOf(p)?.strokes))
+  /** 지금 화면에서 그 쪽 전체의 너비 */
+  function widthOf(p: number): number {
+    const [, , w, h] = areaOf(p)
+    const room = two ? (box.w - GAP) / 2 : box.w
+    const wide = room / w
+    return Math.min(MAX_WIDTH, mode === 3 ? wide : Math.min(wide, box.h / (h * ratio)))
+  }
+  const pageWidth = Math.floor(Math.min(...shown.map(widthOf)) * zoom)
+  const nextPage = two ? left + 2 : page + 1
+
   const printed = known ? printedPage(page) : null
   const chapter = useMemo(() => {
     if (!known) return null
@@ -256,22 +332,10 @@ function Reader({ doc, initialPage, reopen }: { doc: PDFDocumentProxy; initialPa
 
   return (
     <div className="page bk">
-      <header className="page-head">
-        <h1>내 책</h1>
-        <div className="bk-mini-row">
-          <button className={`btn small-btn ${panel === 'index' ? '' : 'ghost'}`} onClick={() => setPanel(panel === 'index' ? 'none' : 'index')}>
-            바로가기
-          </button>
-          <button className={`btn small-btn ${panel === 'files' ? '' : 'ghost'}`} onClick={() => setPanel(panel === 'files' ? 'none' : 'files')}>
-            파일
-          </button>
-        </div>
-      </header>
-
       <BookDriveLine />
 
       {panel === 'index' && (
-        <section className="card bk-index">
+        <section className="card bk-pop bk-index">
           {known ? (
             BOOK_CHAPTERS.map((g) => (
               <div key={g.group}>
@@ -297,39 +361,56 @@ function Reader({ doc, initialPage, reopen }: { doc: PDFDocumentProxy; initialPa
           )}
         </section>
       )}
-      {panel === 'files' && <Files reopen={reopen} removeAll={removeAll} />}
+      {panel === 'files' && (
+        <div className="bk-pop">
+          <Files reopen={reopen} removeAll={removeAll} />
+        </div>
+      )}
 
-      <div className="bk-split">
-        <section className="bk-left">
-          <div className="bk-bar">
-            <button className="btn small-btn" onClick={() => turn(page - 1)} disabled={page <= 1} aria-label="앞쪽">←</button>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (typed && +typed) turn(clamp(+typed))
-                setTyped(null)
-                ;(document.activeElement as HTMLElement)?.blur()
-              }}
-            >
-              <input
-                className="bk-num"
-                inputMode="numeric"
-                value={typed ?? page}
-                onFocus={(e) => e.target.select()}
-                onChange={(e) => setTyped(e.target.value.replace(/\D/g, ''))}
-                onBlur={() => setTyped(null)}
-                aria-label="쪽 번호"
-              />
-              <span className="muted small"> / {total}</span>
-            </form>
-            <button className="btn small-btn" onClick={() => turn(page + 1)} disabled={page >= total} aria-label="뒤쪽">→</button>
-            <button className="bk-star" onClick={() => patchPage(page, { marked: cur?.marked ? 0 : 1 })} aria-label={cur?.marked ? '책갈피 빼기' : '책갈피 넣기'} title="책갈피">
-              {cur?.marked ? '★' : '☆'}
-            </button>
-            <span className="bk-where muted small">
-              {[chapter && `${chapter.group} ${chapter.label}`, printed && `책 ${printed}`].filter(Boolean).join(' · ')}
-            </span>
-            <span className="bk-tools">
+      <div className="bk-bar">
+        <button className="btn small-btn" onClick={() => turn(two ? left - 2 : page - 1)} disabled={left <= 1} aria-label="앞쪽">←</button>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (typed && +typed) turn(clamp(+typed))
+            setTyped(null)
+            ;(document.activeElement as HTMLElement)?.blur()
+          }}
+        >
+          <input
+            className="bk-num"
+            inputMode="numeric"
+            value={typed ?? page}
+            onFocus={(e) => e.target.select()}
+            onChange={(e) => setTyped(e.target.value.replace(/\D/g, ''))}
+            onBlur={() => setTyped(null)}
+            aria-label="쪽 번호"
+          />
+          <span className="muted small"> / {total}</span>
+        </form>
+        <button className="btn small-btn" onClick={() => turn(nextPage)} disabled={nextPage > total} aria-label="뒤쪽">→</button>
+        <button className="bk-star" onClick={() => patchPage(page, { marked: cur?.marked ? 0 : 1 })} aria-label={cur?.marked ? '책갈피 빼기' : '책갈피 넣기'} title="책갈피">
+          {cur?.marked ? '★' : '☆'}
+        </button>
+        <span className="bk-where muted small">
+          {[chapter && `${chapter.group} ${chapter.label}`, printed && `책 ${printed}`].filter(Boolean).join(' · ')}
+        </span>
+        <span className="bk-tools">
+          <button className={`btn small-btn ${panel === 'index' ? '' : 'ghost'}`} onClick={() => setPanel(panel === 'index' ? 'none' : 'index')}>
+            바로가기
+          </button>
+          <button
+            className={`btn small-btn ${inkOpen ? '' : 'ghost'}`}
+            aria-expanded={inkOpen}
+            onClick={() => {
+              setInkOpen(!inkOpen)
+              setInk({ ...ink, tool: 'none' })
+            }}
+          >
+            필기
+          </button>
+          {inkOpen && (
+            <span className="bk-inks">
               {INKS.map((x) => (
                 <button
                   key={x.label}
@@ -346,30 +427,93 @@ function Reader({ doc, initialPage, reopen }: { doc: PDFDocumentProxy; initialPa
               >
                 지우개
               </button>
-              <button className="btn ghost small-btn" onClick={() => setZ(zoom - 0.2)} aria-label="작게">−</button>
-              <button className="btn ghost small-btn" onClick={() => setZ(1)} title="너비에 맞추기">{Math.round(zoom * 100)}%</button>
-              <button className="btn ghost small-btn" onClick={() => setZ(zoom + 0.2)} aria-label="크게">＋</button>
             </span>
-          </div>
+          )}
+          <span className="seg small-seg bk-views">
+            {VIEWS.map((v) => (
+              <button key={v.id} className={mode === v.id ? 'on' : ''} aria-pressed={mode === v.id} data-view={v.id} onClick={() => pickMode(v.id)}>
+                {v.label}
+              </button>
+            ))}
+          </span>
+          <button className="btn ghost small-btn" onClick={() => setZoom(Math.max(0.6, +(zoom - 0.2).toFixed(1)))} aria-label="작게">−</button>
+          <button className="btn ghost small-btn" onClick={() => setZoom(Math.min(2.6, +(zoom + 0.2).toFixed(1)))} aria-label="크게">＋</button>
+          <button className={`btn small-btn ${panel === 'files' ? '' : 'ghost'}`} onClick={() => setPanel(panel === 'files' ? 'none' : 'files')}>
+            파일
+          </button>
+          <button className="btn ghost small-btn bk-side-btn" aria-expanded={side} onClick={() => openSide(!side)}>
+            {side ? '옆 칸 접기' : '옆 칸 펴기'}
+          </button>
+        </span>
+      </div>
+
+      <div className={`bk-split ${side ? '' : 'alone'}`}>
+        <section className="bk-left">
           {back != null && (
             <button className="btn green bk-back" onClick={() => turn(back)}>
               ← 풀던 {back}쪽으로 돌아가기
             </button>
           )}
-          <div ref={view} className="bk-view">
-            {width > 0 && (
-              <PageCanvas
-                doc={doc}
-                page={page}
-                width={Math.round(width * zoom)}
-                tool={ink.tool}
-                color={ink.color}
-                strokes={cur?.strokes}
-                onStrokes={(s) => patchPage(page, { strokes: s })}
-                prefetch
-              />
-            )}
+          <div ref={view} className={`bk-view ${mode === 3 || zoom > 1 ? 'scroll' : ''}`}>
+            <div className={`bk-sheets ${two ? 'two' : ''}`}>
+              {box.w > 0 &&
+                shown.map((p) => {
+                  const a = apiOf(p)
+                  return (
+                    <PageCanvas
+                      key={two ? p : 'one'}
+                      doc={doc}
+                      page={p}
+                      width={pageWidth}
+                      area={areaOf(p)}
+                      tool={ink.tool}
+                      color={ink.color}
+                      strokes={noteOf(p)?.strokes}
+                      onStrokes={(s) => patchPage(p, { strokes: s })}
+                      onRatio={setRatio}
+                      prefetch={p === shown[shown.length - 1] ? { page: nextPage, width: widthOf(nextPage) * zoom } : undefined}
+                    >
+                      {known && a?.sheet && a.solvable && hasSpots(p) && !drawing
+                        ? (canvas) => (
+                            <SpotLayer
+                              page={p}
+                              width={pageWidth}
+                              canvas={canvas}
+                              answers={a.sheet!.answers}
+                              results={a.sheet!.results}
+                              onAnswer={(q, v) => {
+                                a.answer(q, v)
+                                setFocus(null)
+                                if (p !== page) setPage(p)
+                              }}
+                              focus={focus?.key === a.key ? focus.q : null}
+                              onFocus={(q) => {
+                                setFocus({ key: a.key, q })
+                                if (p !== page) setPage(p)
+                              }}
+                            />
+                          )
+                        : undefined}
+                    </PageCanvas>
+                  )
+                })}
+            </div>
           </div>
+          {api?.solvable && unit && back == null && (
+            <SolveBar
+              key={api.key}
+              api={api}
+              page={page}
+              focus={focus?.key === api.key ? focus.q : null}
+              onFocus={(q) => setFocus(q == null ? null : { key: api.key, q })}
+              goPage={peek}
+              manual={() => {
+                openSide(true)
+                setTab('sheet')
+                setSheetOpen(true)
+              }}
+            />
+          )}
         </section>
 
         <aside className={`bk-side ${sheetOpen ? 'open' : ''}`}>
@@ -390,24 +534,11 @@ function Reader({ doc, initialPage, reopen }: { doc: PDFDocumentProxy; initialPa
                 linked={(sheetPage === page ? cur?.tracks : undefined) ?? []}
                 onAdd={() => {
                   setPanel('files')
-                  window.scrollTo({ top: 0, behavior: 'smooth' })
                 }}
                 compact={tab === 'sheet'}
               />
             </div>
-            {tab === 'sheet' && (
-              <SheetTab
-                key={unit?.id ?? `p${sheetPage}`}
-                doc={doc}
-                page={sheetPage}
-                unit={unit}
-                goPage={peek}
-                onGraded={(c, n) => {
-                  log.current.correct += c
-                  log.current.total += n
-                }}
-              />
-            )}
+            {tab === 'sheet' && api && <SheetTab key={api.key} doc={doc} page={sheetPage} unit={unit} api={api} goPage={peek} onGraded={onGraded} />}
             {tab === 'word' && <WordTab doc={doc} page={page} />}
             {tab === 'note' && <NoteTab page={page} note={cur?.note ?? ''} notes={notes} goPage={turn} />}
             <div hidden={tab !== 'ask'}>
