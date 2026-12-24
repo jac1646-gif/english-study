@@ -473,12 +473,16 @@ function Reader({ doc, initialPage, reopen }: { doc: PDFDocumentProxy; initialPa
                       onRatio={setRatio}
                       prefetch={p === shown[shown.length - 1] ? { page: nextPage, width: widthOf(nextPage) * zoom } : undefined}
                     >
-                      {known && a?.sheet && a.solvable && hasSpots(p) && !drawing
+                      {known && a?.sheet && hasSpots(p) && !drawing
                         ? (canvas) => (
                             <SpotLayer
                               page={p}
                               width={pageWidth}
                               canvas={canvas}
+                              essayQ={a.sheet!.q[0]}
+                              goPage={turn}
+                              note={noteOf(p)?.note}
+                              onNote={(v) => patchPage(p, { note: v })}
                               answers={a.sheet!.answers}
                               results={a.sheet!.results}
                               onAnswer={(q, v) => {
@@ -499,7 +503,7 @@ function Reader({ doc, initialPage, reopen }: { doc: PDFDocumentProxy; initialPa
                 })}
             </div>
           </div>
-          {api?.solvable && unit && back == null && (
+          {api?.sheet && unit && back == null && (
             <SolveBar
               key={api.key}
               api={api}

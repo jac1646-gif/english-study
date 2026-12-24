@@ -14,7 +14,7 @@ export interface GradedItem {
 }
 
 /** 문제 쪽(+정답 쪽)을 보고 내 답을 채점하고 해설한다 */
-export async function gradeSheet(images: Media[], hasKey: number, answers: Record<number, string>): Promise<GradedItem[]> {
+export async function gradeSheet(images: Media[], hasKey: number, answers: Record<number, string>, hint?: string): Promise<GradedItem[]> {
   const p = await getProvider()
   const list = Object.entries(answers)
     .map(([q, a]) => `${q}번: ${a}`)
@@ -22,7 +22,7 @@ export async function gradeSheet(images: Media[], hasKey: number, answers: Recor
   const out = await generateJson<{ items: GradedItem[] }>(
     p,
     `그림은 토플 교재 쪽이야. ${hasKey ? `앞의 ${images.length - hasKey}장은 문제, 뒤의 ${hasKey}장은 정답·해설 쪽이야. 정답은 반드시 해설 쪽에 인쇄된 정답을 따라. 해설 쪽에 다른 문제의 정답도 있을 수 있으니 문제 내용이 같은 것을 찾아.` : '정답 쪽이 없으니 문제를 직접 풀어서 정답을 정해.'}
-아래 문제 번호만 채점해 줘.
+아래 문제 번호만 채점해 줘.${hint ? `\n${hint}` : ''}
 
 학생 답:
 ${list}
@@ -44,25 +44,27 @@ JSON 형식: {"items":[{"q":1,"answer":"B","ok":true,"why":"..."}]}`,
 export async function readKey(
   images: Media[],
   answerPages: number,
-  ask: { q: number; kind: 'choice' | 'blank' | 'order'; chips?: number }[],
+  ask: { q: number; kind: 'choice' | 'pair' | 'blank' | 'order'; chips?: number }[],
   hint?: string,
 ): Promise<Record<number, KeyItem>> {
   const p = await getProvider()
   const of = (k: string) => ask.filter((a) => a.kind === k)
   const nums = (k: string) => of(k).map((a) => a.q).join(', ')
   const rules = [
-    of('choice').length && `- 객관식 (${nums('choice')}번): answer는 A, B, C, D 중 한 글자.`,
+    of('choice').length && `- 객관식 (${nums('choice')}번): answer는 고를 보기의 글자 하나 (A, B, C, D…).`,
+    of('pair').length &&
+      `- 빗금(/)으로 나뉜 두 단어 중 고르기 (${nums('pair')}번): answer는 빗금 앞의 단어가 정답이면 A, 뒤의 단어가 정답이면 B. word는 정답 단어 그대로.`,
     of('blank').length && `- 단어의 빈칸 채우기 (${nums('blank')}번, 읽는 순서대로 번호를 매겨): answer는 빠진 철자만, word는 완성된 단어 전체.`,
     of('order').length &&
       `- 문장 만들기 (${of('order').map((a) => `${a.q}번은 단어 카드 ${a.chips}개`).join(', ')}): chips는 문제 쪽 밑줄 아래에 인쇄된 단어 카드를 왼쪽부터 그대로 (한 카드에 여러 단어가 있으면 묶어서 하나), order는 밑줄에 차례로 들어갈 카드 번호 (왼쪽 카드가 1, 안 쓰는 카드는 빼), answer는 책에 이미 인쇄된 말까지 합친 완성된 문장.`,
   ].filter(Boolean)
   const out = await generateJson<{ items: (KeyItem & { q: number })[] }>(
     p,
-    `그림은 토플 교재 쪽이야. 앞의 ${images.length - answerPages}장은 문제, 뒤의 ${answerPages}장은 정답·해설 쪽이야. 아래 번호의 정답표를 만들어 줘. 정답은 반드시 해설 쪽에 인쇄된 정답을 따라. 해설 쪽에 다른 문제의 정답도 있을 수 있으니 문제 내용이 같은 것을 찾아.${hint ? `\n${hint}` : ''}
+    `그림은 토플 교재 쪽이야. ${answerPages ? `앞의 ${images.length - answerPages}장은 문제, 뒤의 ${answerPages}장은 정답·해설 쪽이야. 정답은 반드시 해설 쪽에 인쇄된 정답을 따라. 해설 쪽에 다른 문제의 정답도 있을 수 있으니 문제 내용이 같은 것을 찾아.` : '문제와 정답 설명이 같은 쪽에 있어. 인쇄된 정답이나 설명이 있으면 반드시 그것을 따라.'} 아래 번호의 정답표를 만들어 줘.${hint ? `\n${hint}` : ''}
 규칙:
 ${rules.join('\n')}
 - why: 왜 그 답인지, 헷갈리기 쉬운 점은 무엇인지 한국어 1~2문장.
-JSON 형식: {"items":[{"q":1,"answer":"...",${of('blank').length ? '"word":"...",' : ''}${of('order').length ? '"chips":["..."],"order":[2,1],' : ''}"why":"..."}]}`,
+JSON 형식: {"items":[{"q":1,"answer":"...",${of('blank').length + of('pair').length ? '"word":"...",' : ''}${of('order').length ? '"chips":["..."],"order":[2,1],' : ''}"why":"..."}]}`,
     SYSTEM,
     { images, label: '정답 쪽을 읽고 채점하는 중' },
   )
@@ -70,28 +72,28 @@ JSON 형식: {"items":[{"q":1,"answer":"...",${of('blank').length ? '"word":"...
   for (const x of out.items ?? []) {
     const want = ask.find((a) => a.q === Number(x.q))
     let answer = String(x.answer ?? '').trim()
-    if (want?.kind === 'choice') answer = answer.toUpperCase().match(/[A-D]/)?.[0] ?? ''
+    if (want?.kind === 'choice' || want?.kind === 'pair') answer = answer.toUpperCase().match(/\b[A-E]\b/)?.[0] ?? ''
     if (!want || !answer) continue
     items[want.q] = {
       answer,
       ...(want.kind === 'blank' && x.word ? { word: String(x.word).trim() } : {}),
       ...(want.kind === 'order' ? { chips: (x.chips ?? []).map(String), order: (x.order ?? []).map(Number) } : {}),
-      why: String(x.why ?? ''),
+      why: `${want.kind === 'pair' && x.word ? `정답은 "${String(x.word).trim()}"예요. ` : ''}${String(x.why ?? '')}`,
     }
   }
   return items
 }
 
 /** 해설 쪽에 인쇄된 영어 대본을 읽어 온다 (소리로 들려주려고) */
-export async function readScript(images: Media[], from: number, to: number): Promise<ScriptPart[]> {
+export async function readScript(images: Media[], from: number, to: number, hint?: string): Promise<ScriptPart[]> {
   const p = await getProvider()
   const out = await generateJson<{ parts: ScriptPart[] }>(
     p,
-    `그림은 토플 교재의 정답·해설 쪽이야. ${from}번부터 ${to}번까지 문제의 **영어 음성 대본**만 인쇄된 그대로 옮겨 줘.
+    `그림은 토플 교재의 정답·해설 쪽이야. ${from}번부터 ${to}번까지 문제의 **영어 음성 대본**만 인쇄된 그대로 옮겨 줘.${hint ? `\n${hint}` : ''}
 규칙:
 - 한국어 해석, 어휘 설명, 문제와 보기(A~D)는 넣지 마.
 - 여러 문제가 같은 대본을 쓰면 한 번만 넣고 q를 "1-2"처럼 써.
-- 응답 고르기는 들려주는 질문 한 문장, 따라 말하기는 따라 할 문장, 인터뷰는 면접관의 질문만 (모범 답안 제외).
+- 들려주는 단어 고르기는 정답 단어 하나, 응답 고르기는 들려주는 질문 한 문장, 따라 말하기는 따라 할 문장, 인터뷰는 면접관의 질문만 (모범 답안 제외).
 - speaker: 남자는 "Man", 여자는 "Woman", 강연·공지는 "Professor", 면접관은 "Interviewer".
 JSON 형식: {"parts":[{"q":"1-2","lines":[{"speaker":"Woman","text":"..."}]}]}`,
     SYSTEM,

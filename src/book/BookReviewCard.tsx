@@ -7,7 +7,7 @@ import { pageArea, pageOfQuestion } from '../data/bookSpots'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Player, ScriptPlayer, tracksFor, useTracks } from './BookAudio'
 import { bookDb } from './bookDb'
-import { answerText, checkAnswer, isFilled, isPicked, parseBookKey, sameBookAnswer } from './grade'
+import { answerLetter, answerName, answerText, checkAnswer, isFilled, isPicked, optionNames, parseBookKey, sameBookAnswer } from './grade'
 import { PageCanvas } from './PageCanvas'
 import { savedPdf } from './pdf'
 import { hasSpots, SpotLayer } from './SpotLayer'
@@ -49,12 +49,16 @@ export function BookReviewCard({ m, head, onDone, onSkip }: { m: Mistake; head: 
       </div>
     )
   const known = doc.numPages === KNOWN_PAGES
+  const free = !!ref.unit?.free
   // 답이 문장인데 정답표가 없으면(다른 컴퓨터) 글자로 쓰게 한다
-  const onPage = known && !!ref.unit && hasSpots(page) && (ref.choice || !!key?.order || !/ /.test(m.answer.trim()))
+  const onPage = known && !!ref.unit && hasSpots(page) && (ref.choice || free || !!key?.order || !/ /.test(m.answer.trim()))
   // 정답 없이 맞음·틀림만 눌러 둔 문제는 해설 쪽을 펴고 직접 고르게 한다
-  const self = !m.answer
+  const self = !m.answer || free
+  const right = ref.choice ? answerLetter(m.answer, ref.unit) : m.answer
+  const names = optionNames(ref.unit)
   const area = known ? pageArea(page) : undefined
-  const ok = isPicked(mine) ? !!key && checkAnswer(mine, key) : sameBookAnswer(mine, m.answer) || (!!key?.word && sameBookAnswer(mine, key.word))
+  const ok = isPicked(mine) ? !!key && checkAnswer(mine, key) : sameBookAnswer(mine, right) || (!!key?.word && sameBookAnswer(mine, key.word))
+  const shownMine = answerName(answerText(mine, key ?? undefined), ref.choice, ref.unit)
   const here = tracksFor(page, known, tracks ?? [], linked)
   return (
     <div className="card question window blue">
@@ -73,7 +77,7 @@ export function BookReviewCard({ m, head, onDone, onSkip }: { m: Mistake; head: 
                     canvas={canvas}
                     only={ref.q}
                     answers={{ [ref.q]: mine }}
-                    results={shown && !self ? { [ref.q]: { ok, answer: m.answer } } : {}}
+                    results={shown && !self ? { [ref.q]: { ok, answer: right } } : {}}
                     onAnswer={(_, v) => !shown && setMine(v)}
                   />
                 )
@@ -92,9 +96,9 @@ export function BookReviewCard({ m, head, onDone, onSkip }: { m: Mistake; head: 
         <span className="bk-qn">{ref.q}</span>
         {ref.choice ? (
           <div className="bk-abcd">
-            {['A', 'B', 'C', 'D'].map((c) => (
-              <button key={c} className={`${mine === c ? 'on' : ''} ${shown && m.answer === c ? 'right' : ''}`} disabled={shown} onClick={() => setMine(c)}>
-                {c}
+            {names.map((_, i) => String.fromCharCode(65 + i)).map((c, i) => (
+              <button key={c} className={`${mine === c ? 'on' : ''} ${shown && right === c ? 'right' : ''}`} disabled={shown} onClick={() => setMine(c)}>
+                {names[i]}
               </button>
             ))}
           </div>
@@ -107,14 +111,15 @@ export function BookReviewCard({ m, head, onDone, onSkip }: { m: Mistake; head: 
       {!shown ? (
         <button className="btn" disabled={!isFilled(mine)} onClick={() => {
           setShown(true)
-          if (self && ref.unit) setPage(ref.unit.ans[0])
+          if (self && !m.answer && ref.unit) setPage(ref.unit.ans[0])
         }}>{self ? '해설 보고 맞춰 보기' : '채점하기'}</button>
       ) : self ? (
         <div className="feedback">
-          <div>책의 해설과 견줘 보고 골라 주세요.</div>
+          {m.answer ? <div>책의 답은 <b>{m.answer}</b>예요. 내 답과 견줘 보세요.</div> : <div>책의 해설과 견줘 보고 골라 주세요.</div>}
+          {m.note && <div className="muted note-text">{m.note}</div>}
           <div className="row">
-            <button className="btn" onClick={() => onDone(true, answerText(mine))}>맞았어요</button>
-            <button className="btn ghost" onClick={() => onDone(false, answerText(mine))}>틀렸어요</button>
+            <button className="btn" onClick={() => onDone(true, shownMine)}>맞았어요</button>
+            <button className="btn ghost" onClick={() => onDone(false, shownMine)}>틀렸어요</button>
           </div>
         </div>
       ) : (
@@ -122,8 +127,8 @@ export function BookReviewCard({ m, head, onDone, onSkip }: { m: Mistake; head: 
           <div>{ok ? '맞았어요! ⭕' : <>정답은 <b>{m.answer}</b>예요.</>}</div>
           {m.note && <div className="muted note-text">{m.note}</div>}
           <div className="row">
-            <button className="btn" onClick={() => onDone(ok, answerText(mine, key ?? undefined))}>다음 →</button>
-            {!ok && !ref.choice && <button className="btn ghost" onClick={() => onDone(true, answerText(mine, key ?? undefined))}>맞은 걸로 할게요</button>}
+            <button className="btn" onClick={() => onDone(ok, shownMine)}>다음 →</button>
+            {!ok && !ref.choice && <button className="btn ghost" onClick={() => onDone(true, shownMine)}>맞은 걸로 할게요</button>}
           </div>
         </div>
       )}

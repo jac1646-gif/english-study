@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { isBookAudio, trackNames, type BookUnit } from '../data/bookIndex'
+import { isBookAudio, trackNames, unitHint, type BookUnit } from '../data/bookIndex'
 import { readScript } from '../ai/bookTasks'
 import { getVolume, onVolumeChange, speakSeq } from '../lib/speech'
 import { bookDb, patchPage, trackKey, type ScriptPart } from './bookDb'
@@ -160,7 +160,7 @@ export function ScriptPlayer({ unit, only }: { unit: BookUnit; only?: number }) 
     try {
       const doc = await savedPdf()
       if (!doc) throw new Error('책 PDF가 없어요.')
-      const parts = await readScript(await pageImages(doc, pageRange(...unit.ans)), ...unit.q)
+      const parts = await readScript(await pageImages(doc, pageRange(...unit.ans)), ...unit.q, unitHint(unit))
       if (!parts.length) throw new Error('해설 쪽에서 대본을 찾지 못했어요. 다시 눌러 주세요.')
       await bookDb.scripts.put({ key: unit.id, parts })
     } catch (e) {
