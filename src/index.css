@@ -988,3 +988,6 @@ a.btn { text-decoration: none; }
   .bk-side { bottom: calc(66px + env(safe-area-inset-bottom)); }
   .bk .bk-tools .btn { min-height: 34px; }
 }
+.bk-drive-line { background: #fff; border: 1.5px solid var(--ink); border-radius: 12px; padding: 10px 14px; display: grid; gap: 8px; font-weight: 700; }
+.bk-warn .bk-mini-row { margin-top: 8px; }
+.bk .card > .btn.danger { margin-top: 12px; }

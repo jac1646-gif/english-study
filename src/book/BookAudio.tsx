@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { isBookAudio, trackNames, type BookUnit } from '../data/bookIndex'
 import { readScript } from '../ai/bookTasks'
 import { getVolume, onVolumeChange, speakSeq } from '../lib/speech'
-import { bookDb, patchPage, type ScriptPart } from './bookDb'
+import { bookDb, patchPage, trackKey, type ScriptPart } from './bookDb'
 import { pageImages, pageRange, savedPdf } from './pdf'
 
 export interface TrackInfo {
@@ -23,10 +23,10 @@ export function useTracks(): TrackInfo[] | undefined {
 }
 
 /** 이 쪽에 맞는 음성: 직접 연결한 것 + 책에 인쇄된 이름과 같은 것 */
-export function tracksFor(page: number, known: boolean, tracks: TrackInfo[], linked: number[] = []): TrackInfo[] {
+export function tracksFor(page: number, known: boolean, tracks: TrackInfo[], linked: string[] = []): TrackInfo[] {
   const auto = known && isBookAudio(tracks.map((t) => t.name)) ? trackNames(page) : []
   const hit = (t: TrackInfo) => auto.some((n) => (n.endsWith('_') ? t.name.startsWith(n) : t.name.toLowerCase() === n.toLowerCase()))
-  return tracks.filter((t) => linked.includes(t.id) || hit(t))
+  return tracks.filter((t) => linked.includes(trackKey(t)) || hit(t))
 }
 
 const RATES = [0.7, 0.85, 1, 1.15, 1.3]
@@ -220,7 +220,7 @@ export function ScriptPlayer({ unit, only }: { unit: BookUnit; only?: number }) 
 }
 
 /** 음성 칸: 이 쪽 음성 + 전체 목록 */
-export function AudioTab({ page, known, unit, linked, onAdd, compact }: { page: number; known: boolean; unit: BookUnit | null; linked: number[]; onAdd: () => void; compact?: boolean }) {
+export function AudioTab({ page, known, unit, linked, onAdd, compact }: { page: number; known: boolean; unit: BookUnit | null; linked: string[]; onAdd: () => void; compact?: boolean }) {
   const tracks = useTracks()
   const [cur, setCur] = useState<TrackInfo | null>(null)
   const [picked, setPicked] = useState(false)
@@ -243,7 +243,7 @@ export function AudioTab({ page, known, unit, linked, onAdd, compact }: { page: 
     setCur(t)
     setPicked(true)
   }
-  const isLinked = cur != null && linked.includes(cur.id)
+  const isLinked = cur != null && linked.includes(trackKey(cur))
 
   return (
     <div className="bk-tab">
@@ -261,7 +261,7 @@ export function AudioTab({ page, known, unit, linked, onAdd, compact }: { page: 
       {!compact && cur && (isLinked || !here.some((t) => t.id === cur.id)) && (
         <button
           className="btn ghost small-btn"
-          onClick={() => patchPage(page, { tracks: isLinked ? linked.filter((x) => x !== cur.id) : [...linked, cur.id] })}
+          onClick={() => patchPage(page, { tracks: isLinked ? linked.filter((x) => x !== trackKey(cur)) : [...linked, trackKey(cur)] })}
         >
           {isLinked ? `${cur.name} 연결 풀기` : `📌 ${cur.name} 음성을 이 쪽에 연결`}
         </button>
