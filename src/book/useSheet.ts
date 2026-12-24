@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
-import { gradeSheet, readKey } from '../ai/bookTasks'
+import { gradeSheet, KEY_LABEL, readKey } from '../ai/bookTasks'
+import { trackAi } from '../ai/provider'
 import { correctWriting, type WritingFeedback } from '../ai/tasks'
 import { unitHint, type BookUnit } from '../data/bookIndex'
 import { SPOT_HINTS } from '../data/bookSpots'
@@ -53,6 +54,11 @@ export interface SheetApi {
 }
 
 const blank = (u: BookUnit): Sheet => ({ key: u.id, from: u.from, to: u.to, q: u.q, form: u.form, answers: {}, results: {} })
+
+/** 미리 읽고 있는 정답표. 풀기 시작하면 읽어 두어서 채점을 누를 때 기다리지 않게 한다 */
+const reading = new Map<string, Promise<unknown>>()
+/** 미리 읽기는 단원마다 한 번만 해 본다 (실패하면 채점을 누를 때 다시 읽는다) */
+const tried = new Set<string>()
 
 export function useSheet(doc: PDFDocumentProxy, page: number, unit: BookUnit | null, onGraded: (correct: number, total: number) => void): SheetApi | null {
   const key = unit?.id ?? `p${page}`
@@ -118,7 +124,7 @@ export function useSheet(doc: PDFDocumentProxy, page: number, unit: BookUnit | n
   const hintOf = (u: BookUnit) => [unitHint(u), SPOT_HINTS[u.id]].filter(Boolean).join('\n')
 
   /** 이 단원 정답표. 한 번 읽은 정답은 저장해 두고 다시 쓴다 */
-  async function unitKey(u: BookUnit, need: number[]): Promise<Record<number, KeyItem>> {
+  async function unitKey(u: BookUnit, need: number[], quiet = false): Promise<Record<number, KeyItem>> {
     const have = (await bookDb.keys.get(key))?.items ?? {}
     if (need.every((q) => have[q])) return have
     const ask = qs
@@ -128,7 +134,7 @@ export function useSheet(doc: PDFDocumentProxy, page: number, unit: BookUnit | n
         return spot ? { q, kind: 'order' as const, chips: spot[2].length } : { q, kind: !choice(q) ? ('blank' as const) : u.opts?.length === 2 ? ('pair' as const) : ('choice' as const) }
       })
     const { images, answers } = await unitImages(u)
-    const got = await readKey(images, answers, ask, hintOf(u))
+    const got = await readKey(images, answers, ask, hintOf(u), quiet)
     for (const q of Object.keys(got).map(Number)) {
       const spot = orderSpot(u.from, u.to, q)
       if (spot && !usableOrder(got[q], spot)) delete got[q]
@@ -136,6 +142,15 @@ export function useSheet(doc: PDFDocumentProxy, page: number, unit: BookUnit | n
     const items = { ...have, ...got }
     await bookDb.keys.put({ key, items })
     return items
+  }
+
+  function readAhead() {
+    if (!unit || unit.free || tried.has(key) || (sheet?.form !== 'choice' && sheet?.form !== 'text')) return
+    tried.add(key)
+    const work = unitKey(unit, qs, true)
+      .catch(() => {})
+      .finally(() => reading.delete(key))
+    reading.set(key, work)
   }
 
   async function gradeAi() {
@@ -151,6 +166,8 @@ export function useSheet(doc: PDFDocumentProxy, page: number, unit: BookUnit | n
         const { images, answers } = await unitImages(unit)
         for (const x of await gradeSheet(images, answers, mine, hintOf(unit))) results[x.q] = { ok: x.ok, answer: x.answer, why: x.why }
       } else if (unit) {
+        const ahead = reading.get(key)
+        if (ahead) await trackAi(KEY_LABEL, ahead)
         keys = await unitKey(unit, todo)
         for (const q of todo) {
           const k = keys[q]
@@ -246,6 +263,7 @@ export function useSheet(doc: PDFDocumentProxy, page: number, unit: BookUnit | n
     fb: now.fb,
     choice,
     answer: (q, v) => {
+      readAhead()
       if (!ref.current?.sheet?.results[q]) void patch((s) => ({ ...s, answers: { ...s.answers, [q]: v } }))
     },
     gradeAi,
