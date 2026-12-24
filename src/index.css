@@ -52,6 +52,11 @@ p { line-height: 1.65; }
 a { color: var(--blue); font-weight: 700; }
 .loading { padding: 40px; font-family: var(--display); font-size: 24px; }
 
+/* ───── 입구 비밀번호 ───── */
+.gate { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+.gate form { width: min(380px, 100%); display: grid; gap: 12px; }
+.gate p { margin: 0; }
+
 /* ───── 레이아웃 ───── */
 .layout { display: flex; min-height: 100vh; }
 .sidebar {
