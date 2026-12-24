@@ -66,7 +66,7 @@ export function useSheet(doc: PDFDocumentProxy, page: number, unit: BookUnit | n
     let live = true
     void bookDb.sheets.get(key).then((s) => {
       if (!live) return
-      ref.current = { key, sheet: s ?? (unit ? blank(unit) : null) }
+      ref.current = { key, sheet: s && unit ? { ...s, from: unit.from, to: unit.to } : (s ?? (unit ? blank(unit) : null)) }
       redraw((n) => n + 1)
     })
     return () => {

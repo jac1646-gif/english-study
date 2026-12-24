@@ -1,4 +1,5 @@
-import { BOOK_UNITS, type BookUnit, type SheetForm } from '../data/bookIndex'
+import { bookUnits, type BookUnit, type SheetForm } from '../data/bookIndex'
+import { bookPage } from './bookMap'
 import { ORDER_SPOTS, type OrderSpot } from '../data/bookSpots'
 import { recordMistake } from '../lib/srs'
 import type { KeyItem, Sheet } from './bookDb'
@@ -45,7 +46,7 @@ export function toggleChip(v: string | undefined, slots: number, chip: number): 
 
 export function orderSpot(from: number, to: number, q: number): OrderSpot | null {
   for (let p = from; p <= to; p++) {
-    const s = ORDER_SPOTS[p]?.find((x) => x[0] === q)
+    const s = ORDER_SPOTS[bookPage(p)]?.find((x) => x[0] === q)
     if (s) return s
   }
   return null
@@ -115,13 +116,15 @@ export interface BookRef {
 export function parseBookKey(k?: string): BookRef | null {
   const m = k?.match(/^book:([^:]+):(\d+):(\d+):(\d+):([ct])$/)
   if (!m) return null
-  return { key: m[1], q: +m[2], from: +m[3], to: +m[4], choice: m[5] === 'c', unit: BOOK_UNITS.find((u) => u.id === m[1]) ?? null }
+  const unit = bookUnits().find((u) => u.id === m[1]) ?? null
+  // 쪽 수가 다른 파일로 바꿔 넣었어도 지금 파일의 쪽을 편다
+  return { key: m[1], q: +m[2], from: unit?.from ?? +m[3], to: unit?.to ?? +m[4], choice: m[5] === 'c', unit }
 }
 
 /** 틀린 문제를 오답 노트에 담는다. 책 내용은 넣지 않고 쪽과 번호만 남긴다 */
 export async function saveBookMistake(s: Sheet, q: number, label: string, choice: boolean, key?: KeyItem): Promise<void> {
   const r = s.results[q]
-  const unit = BOOK_UNITS.find((u) => u.id === s.key)
+  const unit = bookUnits().find((u) => u.id === s.key)
   if (unit?.open) return
   await recordMistake({
     kind: 'book',

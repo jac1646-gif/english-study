@@ -2,6 +2,8 @@
  * 책 쪽 위에서 바로 눌러 풀 수 있게, 답을 적는 자리만 표시한 표 (562쪽 스캔본 전용).
  * 자리 좌표만 있고 책 내용은 없다. 좌표는 모두 쪽 크기를 1로 본 비율 [왼쪽, 위, 너비, 높이].
  */
+import { bookPage } from '../book/bookMap'
+
 export type Box = [number, number, number, number]
 /** 객관식: 번호, A~D 자리 (여러 줄에 걸친 문장은 자리가 여러 개) */
 export type ChoiceSpot = [q: number, options: (Box | Box[])[]]
@@ -291,6 +293,7 @@ const AREAS =
   '0805848808058480'
 
 export function pageArea(page: number): Box {
+  if (page < 1) return [0, 0, 1, 1]
   const n = [0, 2, 4, 6].map((i) => Number(AREAS.slice((page - 1) * 8 + i, (page - 1) * 8 + i + 2)) / 100)
   return n.length === 4 && n[2] && n[3] ? (n as Box) : [0, 0, 1, 1]
 }
@@ -305,8 +308,10 @@ export function pillLabel(page: number, q: number, i: number): string | null {
 
 /** 그 번호를 푸는 자리가 있는 첫 쪽 */
 export function pageOfQuestion(from: number, to: number, q: number): number | null {
-  for (let p = from; p <= to; p++)
-    if ([CHOICE_SPOTS[p], BLANK_SPOTS[p], ORDER_SPOTS[p], TEXT_SPOTS[p]].some((l) => l?.some((s) => s[0] === q))) return p
+  for (let file = from; file <= to; file++) {
+    const p = bookPage(file)
+    if ([CHOICE_SPOTS[p], BLANK_SPOTS[p], ORDER_SPOTS[p], TEXT_SPOTS[p]].some((l) => l?.some((s) => s[0] === q))) return file
+  }
   return null
 }
 

@@ -4,6 +4,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { bookDb, patchPage, type Stroke } from '../book/bookDb'
 import { AudioTab } from '../book/BookAudio'
 import { BookDriveBox, BookDriveLine } from '../book/BookDriveBox'
+import { bookPage, isKnownBook } from '../book/bookMap'
 import { importFiles } from '../book/importer'
 import { PageCanvas, type Tool } from '../book/PageCanvas'
 import { closePdf, savedPdf } from '../book/pdf'
@@ -12,7 +13,7 @@ import { SolveBar } from '../book/SolveBar'
 import { hasSpots, SpotLayer } from '../book/SpotLayer'
 import { AskTab, NoteTab, WordTab } from '../book/SideTabs'
 import { useSheet } from '../book/useSheet'
-import { BOOK_CHAPTERS, KNOWN_PAGES, printedPage, unitAt } from '../data/bookIndex'
+import { bookChapters, printedPage, unitAt } from '../data/bookIndex'
 import { pageArea, type Box } from '../data/bookSpots'
 import { BOOK_RESTORED } from '../lib/backup'
 import { syncBook } from '../lib/bookDrive'
@@ -60,7 +61,7 @@ export function BookPage({ initialPage }: { initialPage?: number }) {
     return () => window.removeEventListener(BOOK_RESTORED, f)
   }, [])
 
-  if (doc === undefined) return <div className="page"><h1>내 책</h1><p className="muted">책을 여는 중…</p></div>
+  if (doc === undefined) return <div className="page"><h1>내 책</h1><p className="muted">책을 여는 중… 새로 넣은 책은 처음 한 번 쪽을 맞추느라 조금 걸려요.</p></div>
   if (!doc)
     return (
       <div className="page">
@@ -180,7 +181,7 @@ function areaWith([x, y, w, h]: Box, strokes: Stroke[] = []): Box {
 
 function Reader({ doc, initialPage, reopen }: { doc: PDFDocumentProxy; initialPage?: number; reopen: () => void }) {
   const total = doc.numPages
-  const known = total === KNOWN_PAGES
+  const known = isKnownBook()
   const clamp = (p: number) => Math.max(1, Math.min(total, Math.round(p)))
   const [page, setPage] = useState(() => clamp(initialPage || load(LAST, 1)))
   const [typed, setTyped] = useState<string | null>(null)
@@ -301,7 +302,7 @@ function Reader({ doc, initialPage, reopen }: { doc: PDFDocumentProxy; initialPa
   }
 
   const drawing = ink.tool !== 'none'
-  const areaOf = (p: number): Box => (!known || drawing ? [0, 0, 1, 1] : areaWith(pageArea(p), noteOf(p)?.strokes))
+  const areaOf = (p: number): Box => (!known || drawing ? [0, 0, 1, 1] : areaWith(pageArea(bookPage(p)), noteOf(p)?.strokes))
   /** 지금 화면에서 그 쪽 전체의 너비 */
   function widthOf(p: number): number {
     const [, , w, h] = areaOf(p)
@@ -316,7 +317,7 @@ function Reader({ doc, initialPage, reopen }: { doc: PDFDocumentProxy; initialPa
   const chapter = useMemo(() => {
     if (!known) return null
     let best: { group: string; label: string; page: number } | null = null
-    for (const g of BOOK_CHAPTERS) for (const i of g.items) if (i.page <= page && (!best || i.page >= best.page)) best = { group: g.group, ...i }
+    for (const g of bookChapters()) for (const i of g.items) if (i.page <= page && (!best || i.page >= best.page)) best = { group: g.group, ...i }
     return best
   }, [known, page])
 
@@ -337,7 +338,7 @@ function Reader({ doc, initialPage, reopen }: { doc: PDFDocumentProxy; initialPa
       {panel === 'index' && (
         <section className="card bk-pop bk-index">
           {known ? (
-            BOOK_CHAPTERS.map((g) => (
+            bookChapters().map((g) => (
               <div key={g.group}>
                 <b>{g.group}</b>
                 <div className="bk-mini-row">
@@ -503,20 +504,34 @@ function Reader({ doc, initialPage, reopen }: { doc: PDFDocumentProxy; initialPa
                 })}
             </div>
           </div>
-          {api?.sheet && unit && back == null && (
-            <SolveBar
-              key={api.key}
-              api={api}
-              page={page}
-              focus={focus?.key === api.key ? focus.q : null}
-              onFocus={(q) => setFocus(q == null ? null : { key: api.key, q })}
-              goPage={peek}
-              manual={() => {
-                openSide(true)
-                setTab('sheet')
-                setSheetOpen(true)
-              }}
-            />
+          {known && drawing && shown.some(hasSpots) && back == null ? (
+            <div className="bk-solve">
+              <span className="bk-solve-now muted small">필기 중에는 답이 눌리지 않아요</span>
+              <button className="btn small-btn" onClick={() => setInk({ ...ink, tool: 'none' })}>
+                문제 풀기
+              </button>
+            </div>
+          ) : (
+            api?.sheet && unit && back == null && (
+              <SolveBar
+                key={api.key}
+                api={api}
+                page={page}
+                focus={focus?.key === api.key ? focus.q : null}
+                onFocus={(q) => setFocus(q == null ? null : { key: api.key, q })}
+                goPage={peek}
+                manual={() => {
+                  openSide(true)
+                  setTab('sheet')
+                  setSheetOpen(true)
+                }}
+              />
+            )
+          )}
+          {!known && (
+            <div className="bk-solve">
+              <span className="bk-solve-now muted small">자리를 맞춰 둔 책과 다른 파일이라 책 위에서는 풀 수 없어요. 옆 칸 답안지에 적어 주세요.</span>
+            </div>
           )}
         </section>
 
@@ -558,7 +573,7 @@ function Reader({ doc, initialPage, reopen }: { doc: PDFDocumentProxy; initialPa
 
 /** 문제가 없는 쪽에서는 다음 문제 쪽을 알려 준다 */
 function NextUnit({ page, go }: { page: number; go: (p: number) => void }) {
-  for (let p = page + 1; p <= Math.min(KNOWN_PAGES, page + 40); p++) {
+  for (let p = page + 1; p <= page + 40; p++) {
     const u = unitAt(p)
     if (u)
       return (

@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { BLANK_SPOTS, CHOICE_SPOTS, ESSAY_SPOTS, LINK_SPOTS, NOTE_SPOTS, ORDER_SPOTS, pageArea, pillLabel, TEXT_SPOTS, type Box, type OrderSpot } from '../data/bookSpots'
 import type { SheetResult } from './bookDb'
+import { bookPage, filePage } from './bookMap'
 import { pickedChips, toggleChip } from './grade'
 
-export const hasSpots = (page: number) => !!(CHOICE_SPOTS[page] || BLANK_SPOTS[page] || ORDER_SPOTS[page] || TEXT_SPOTS[page] || ESSAY_SPOTS[page])
+export function hasSpots(file: number): boolean {
+  const page = bookPage(file)
+  return !!(CHOICE_SPOTS[page] || BLANK_SPOTS[page] || ORDER_SPOTS[page] || TEXT_SPOTS[page] || ESSAY_SPOTS[page])
+}
 
 /** 그 문제가 보이는 쪽의 어디쯤 있는지 (0 위 ~ 1 아래). 해설 칸이 문제를 가리지 않게 쓴다 */
-export function spotTop(page: number, q: number): number {
+export function spotTop(file: number, q: number): number {
+  const page = bookPage(file)
   const c = CHOICE_SPOTS[page]?.find((s) => s[0] === q)?.[1][0]
   const y = c ? ((Array.isArray(c[0]) ? c[0] : c) as Box)[1] : ((BLANK_SPOTS[page] ?? TEXT_SPOTS[page])?.find((s) => s[0] === q)?.[2] ?? ORDER_SPOTS[page]?.find((s) => s[0] === q)?.[3][0] ?? 0)
   const [, top, , h] = pageArea(page)
@@ -22,7 +27,7 @@ const PHRASES = ['명사구', '동사구', '전명구', 'to부정사구', '동�
 
 /** 책 쪽 위에서 보기를 누르고, 빈칸을 채우고, 단어 카드를 놓는다 */
 export function SpotLayer({
-  page,
+  page: file,
   width,
   canvas,
   essayQ = 1,
@@ -54,6 +59,7 @@ export function SpotLayer({
   note?: string
   onNote?: (v: string) => void
 }) {
+  const page = bookPage(file)
   const link = goPage && LINK_SPOTS[page]
   const mine = (s: readonly [number, ...unknown[]]) => only == null || s[0] === only
   return (
@@ -122,8 +128,8 @@ export function SpotLayer({
         />
       )}
       {link && (
-        <button className="bk-link" style={{ ...place(link.box), fontSize: Math.max(11, width * 0.0165) }} onClick={() => goPage(link.to)}>
-          아래에 아이디어를 적고,<br />글은 {link.to}쪽에서 써요 →
+        <button className="bk-link" style={{ ...place(link.box), fontSize: Math.max(11, width * 0.0165) }} onClick={() => goPage(filePage(link.to))}>
+          아래에 아이디어를 적고,<br />글은 {filePage(link.to)}쪽에서 써요 →
         </button>
       )}
       {NOTE_SPOTS[page] && onNote && <NoteSpot box={NOTE_SPOTS[page]} width={width} note={note ?? ''} onNote={onNote} />}
