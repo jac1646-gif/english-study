@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client'
 import './fonts.css'
 import './index.css'
 import App from './App.tsx'
-import { PasswordGate } from './components/PasswordGate.tsx'
 
 /** 예상 못한 오류가 나도 빈 화면 대신 안내를 보여 준다 */
 class ErrorBoundary extends Component<{ children: ReactNode }, { err: Error | null }> {
@@ -28,9 +27,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { err: Error | nu
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
-      <PasswordGate>
-        <App />
-      </PasswordGate>
+      <App />
     </ErrorBoundary>
   </StrictMode>,
 )
