@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react'
+import { BookPage } from './pages/BookPage'
+import { GuidePage } from './pages/GuidePage'
+import { MiniPage } from './pages/MiniPage'
+import { ReadingPage } from './pages/ReadingPage'
 import { MockPage } from './pages/MockPage'
 import { RankingPage } from './pages/RankingPage'
 import { startDriveSync } from './lib/gdrive'
 import { AiLoading } from './components/AiLoading'
-import { applyGraduateRuleIfNeeded, seedBankIfNeeded, seedExtraContentIfNeeded, seedIfNeeded, seedIntermediateContentIfNeeded, seedIntermediateIfNeeded, seedListeningIfNeeded, seedWritingIfNeeded } from './db/seed'
+import { applyGraduateRuleIfNeeded, seedBankIfNeeded, seedExtraContentIfNeeded, seedIfNeeded, seedIntermediateContentIfNeeded, seedIntermediateIfNeeded, seedListeningIfNeeded, seedToefl2026IfNeeded, seedWritingIfNeeded } from './db/seed'
 import { NavIcon, type NavIconName } from './components/NavIcon'
 import { VolumeControl } from './components/VolumeControl'
 import { HomePage } from './pages/HomePage'
@@ -20,6 +24,10 @@ import { SettingsPage } from './pages/SettingsPage'
 export type Route =
   | 'home'
   | 'mock'
+  | 'mini'
+  | 'guide'
+  | 'book'
+  | 'reading'
   | 'ranking'
   | 'learn'
   | 'test'
@@ -37,10 +45,14 @@ const NAV: { route: Route; label: string; icon: NavIconName }[] = [
   { route: 'review', label: '오늘의 복습', icon: 'review' },
   { route: 'learn', label: '새 단어', icon: 'learn' },
   { route: 'test', label: '단어 테스트', icon: 'test' },
+  { route: 'reading', label: '리딩', icon: 'reading' },
   { route: 'listening', label: '리스닝', icon: 'listening' },
   { route: 'speaking', label: '스피킹', icon: 'speaking' },
   { route: 'writing', label: '라이팅', icon: 'writing' },
+  { route: 'mini', label: '미니 모의고사', icon: 'mini' },
   { route: 'mock', label: '실전 모의고사', icon: 'mock' },
+  { route: 'guide', label: '유형별 공략', icon: 'guide' },
+  { route: 'book', label: '내 책', icon: 'book' },
   { route: 'words', label: '단어장', icon: 'words' },
   { route: 'mistakes', label: '오답 노트', icon: 'mistakes' },
   { route: 'records', label: '출석·학습 기록', icon: 'records' },
@@ -88,6 +100,7 @@ export default function App() {
       .then(seedIntermediateContentIfNeeded)
       .then(seedExtraContentIfNeeded)
       .then(seedBankIfNeeded)
+      .then(seedToefl2026IfNeeded)
       .then(applyGraduateRuleIfNeeded)
       .then(() => {
         setReady(true)
@@ -126,6 +139,18 @@ export default function App() {
       break
     case 'ranking':
       page = <RankingPage />
+      break
+    case 'reading':
+      page = <ReadingPage key={key} initialTab={loc.query.get('tab') ?? undefined} />
+      break
+    case 'mini':
+      page = <MiniPage key={key} />
+      break
+    case 'guide':
+      page = <GuidePage key={key} initial={loc.query.get('type') ?? undefined} />
+      break
+    case 'book':
+      page = <BookPage key={key} initialPage={Number(loc.query.get('p')) || undefined} />
       break
     case 'mock':
       page = <MockPage key={key} />

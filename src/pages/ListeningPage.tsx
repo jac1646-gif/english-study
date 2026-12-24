@@ -10,18 +10,31 @@ import { logSession } from '../lib/log'
 import { atLevel, useSettings } from '../lib/settings'
 import { hasUkVoice, type Accent } from '../lib/speech'
 import { recordMistake } from '../lib/srs'
+import { QuizRun } from '../components/QuizRun'
+import { ANNOUNCEMENTS, CONVERSATIONS, TALKS, TALK_ALL } from '../data/longListening'
+import { pickQuiz, quizSeen, type QuizSet } from '../lib/quiz'
 import { useStudyTimer } from '../lib/useStudyTimer'
 
 type Tab = 'dictation' | 'response'
+/** 화면에 보이는 탭 (긴 듣기는 문제 형식이 달라 따로 진행한다) */
+type View = Tab | 'talk'
 type AccentMode = 'mix' | Accent
 
 const COUNT: Record<Tab, number> = { dictation: 10, response: 8 }
 const TAB_LABEL: Record<Tab, string> = { dictation: '문장 받아쓰기', response: '응답 고르기' }
 
 export function ListeningPage({ initialTab }: { initialTab?: string }) {
-  const [tab, setTab] = useState<Tab>(initialTab === 'response' ? 'response' : 'dictation')
+  const [tab, setTab] = useState<View>(initialTab === 'response' || initialTab === 'talk' ? initialTab : 'dictation')
   const [accentMode, setAccentMode] = useState<AccentMode>('mix')
   const [run, setRun] = useState<{ tab: Tab; items: ListenItem[]; accents: Accent[] } | null>(null)
+
+  const [talkRun, setTalkRun] = useState<{ n: number; items: QuizSet[] } | null>(null)
+
+  /** 실제 시험 순서대로 대화 → 공지 → 강연 하나씩 */
+  async function startTalk() {
+    const items = [...(await pickQuiz(CONVERSATIONS, 1)), ...(await pickQuiz(ANNOUNCEMENTS, 1)), ...(await pickQuiz(TALKS, 1))]
+    setTalkRun((r) => ({ n: (r?.n ?? 0) + 1, items }))
+  }
 
   async function start(t: Tab) {
     const items = await pickListenItems(t, COUNT[t])
@@ -43,18 +56,79 @@ export function ListeningPage({ initialTab }: { initialTab?: string }) {
       />
     )
 
-  return <StartScreen tab={tab} setTab={setTab} accentMode={accentMode} setAccentMode={setAccentMode} onStart={start} />
+  if (talkRun)
+    return <QuizRun key={talkRun.n} title="리스닝 · 대화·공지·강연" activity="talk" items={talkRun.items} onAgain={startTalk} onExit={() => setTalkRun(null)} />
+
+  return (
+    <div className="page">
+      <header className="page-head">
+        <h1>리스닝</h1>
+        <span className="muted">새 토플 유형 연습</span>
+      </header>
+
+      <div className="seg">
+        {(['dictation', 'response', 'talk'] as View[]).map((k) => (
+          <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
+            {k === 'dictation' ? '✍️ ' : k === 'response' ? '💬 ' : '📻 '}
+            {k === 'talk' ? '대화·공지·강연' : TAB_LABEL[k]}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'talk' ? (
+        <TalkStart onStart={startTalk} />
+      ) : (
+        <StartScreen tab={tab} accentMode={accentMode} setAccentMode={setAccentMode} onStart={start} />
+      )}
+
+      <p className="muted small">
+        틀린 문제는 오답 노트에 모여서 1일 → 3일 → 7일 → 14일 뒤 &quot;오늘의 복습&quot;에 다시 나와요.
+        소리는 브라우저에 내장된 목소리를 써요.
+      </p>
+    </div>
+  )
+}
+
+function TalkStart({ onStart }: { onStart: () => void }) {
+  const seen = useLiveQuery(quizSeen)
+  const left = (pool: QuizSet[]) => pool.filter((x) => !seen?.has(x.id)).length
+  return (
+    <section className="card window green">
+      <h2>대화·공지·강연 듣기</h2>
+      <p>
+        새 토플 리스닝에서 응답 고르기 다음에 나오는 <b>긴 듣기 세 유형</b>이에요. 짧은 대화, 안내 방송, 수업 강연을 하나씩 듣고
+        문제를 풀어요. 채점하면 대본과 한국어 해설, 요지, 표현이 나와요.
+      </p>
+      <div className="chips">
+        <span className="chip">
+          한 번에 <b>대화 1 + 공지 1 + 강연 1</b>
+        </span>
+        <span className="chip">
+          전체 <b>{TALK_ALL.length}개</b> · 안 들은 대화 <b>{left(CONVERSATIONS)}</b> · 공지 <b>{left(ANNOUNCEMENTS)}</b> · 강연 <b>{left(TALKS)}</b>
+        </span>
+      </div>
+      <div className="hint-box">
+        💡 대화는 &quot;문제 → 제안&quot; 흐름을, 공지는 &quot;무엇이 바뀌고 무엇을 해야 하는지&quot;를, 강연은 but·however·for example 뒤를 잡아요.
+      </div>
+      <div className="row">
+        <button className="btn big" onClick={onStart}>
+          긴 듣기 시작 →
+        </button>
+        <a className="btn ghost" href="#/guide?type=conversation">
+          공략 보기
+        </a>
+      </div>
+    </section>
+  )
 }
 
 function StartScreen({
   tab,
-  setTab,
   accentMode,
   setAccentMode,
   onStart,
 }: {
   tab: Tab
-  setTab: (t: Tab) => void
   accentMode: AccentMode
   setAccentMode: (a: AccentMode) => void
   onStart: (t: Tab) => void
@@ -90,21 +164,6 @@ function StartScreen({
   }
 
   return (
-    <div className="page">
-      <header className="page-head">
-        <h1>리스닝</h1>
-        <span className="muted">새 토플 유형 연습</span>
-      </header>
-
-      <div className="seg">
-        {(['dictation', 'response'] as Tab[]).map((k) => (
-          <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
-            {k === 'dictation' ? '✍️ ' : '💬 '}
-            {TAB_LABEL[k]}
-          </button>
-        ))}
-      </div>
-
       <section className={`card window ${tab === 'dictation' ? 'blue' : 'orange'}`}>
         <h2>{TAB_LABEL[tab]}</h2>
         {tab === 'dictation' ? (
@@ -173,12 +232,6 @@ function StartScreen({
         </div>
         {msg && <p className="small">{msg}</p>}
       </section>
-
-      <p className="muted small">
-        틀린 문제는 오답 노트에 모여서 1일 → 3일 → 7일 → 14일 뒤 &quot;오늘의 복습&quot;에 다시 나와요.
-        소리는 브라우저에 내장된 목소리를 써요.
-      </p>
-    </div>
   )
 }
 

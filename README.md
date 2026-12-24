@@ -31,3 +31,13 @@ npm run build   # dist/index.html 한 파일로 빌드
 - 스피킹: 듣고 따라 말하기(브라우저 음성 인식으로 채점), AI 인터뷰(질문 4개, Gemini 평가)
 - 라이팅: 문장 만들기(Build a Sentence), 이메일·일기 AI 첨삭
 - 틀린 것은 모두 오답 노트로 모여 간격 반복 복습에 나온다. 음성 인식은 크롬·엣지에서 동작한다.
+
+## 2026년 개정 토플 콘텐츠
+모든 지문·대본·문제는 직접 썼다. 저장소가 공개라서 시중 교재나 ETS의 원문·음성은 넣지 않는다.
+- 리딩(`#/reading`): `src/data/reading.ts`. 긴 듣기(`#/listening?tab=talk`): `src/data/longListening.ts`
+- 미니 모의고사(`#/mini`): `src/data/miniTests.ts`. 영역마다 3문제, 화면은 실전 모의고사의 `Runner`를 같이 쓴다.
+- 유형별 공략(`#/guide`): `src/data/guide.ts`
+- 내 책(`#/book`): 가지고 있는 교재 PDF·음성을 그 브라우저에만 저장해 여는 화면. `src/book/`(별도 IndexedDB `english-study-book`, 백업 제외), 쪽·문제 번호 안내표 `src/data/bookIndex.ts`(책 내용은 없음)
+- 응답·문장·상황별 따라 말하기·토론·시험 표현: `src/data/toefl2026.ts` (`seedToefl2026IfNeeded`)
+- 지문 문제의 오답은 `quizKey`(지문 id + 질문 번호)로 저장하고, 복습 때 지문이나 소리와 함께 그 문제만 다시 낸다(`src/lib/quiz.ts`).
+  이미 배포한 지문의 id와 질문 순서는 바꾸지 않는다.

@@ -1,4 +1,4 @@
-import { AIError, type AIProvider } from './provider'
+import { AIError, type AIProvider, type Media } from './provider'
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest'
 
@@ -100,9 +100,10 @@ export class GeminiProvider implements AIProvider {
 
   async generate(
     prompt: string,
-    opts: { json?: boolean; system?: string; audio?: { mime: string; base64: string }; fast?: boolean } = {},
+    opts: { json?: boolean; system?: string; audio?: Media; images?: Media[]; fast?: boolean } = {},
   ): Promise<string> {
     const parts: unknown[] = [{ text: prompt }]
+    if (opts.images?.length) parts.unshift(...opts.images.map((m) => ({ inlineData: { mimeType: m.mime, data: m.base64 } })))
     if (opts.audio) parts.unshift({ inlineData: { mimeType: opts.audio.mime, data: opts.audio.base64 } })
     const body: Record<string, unknown> = {
       contents: [{ role: 'user', parts }],

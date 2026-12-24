@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type ListenItem } from '../db/db'
 import { go } from '../App'
@@ -6,6 +6,8 @@ import { gradeInterview, type InterviewFeedback } from '../ai/tasks'
 import { RepeatCard } from '../components/RepeatCard'
 import { ANSWER_SEC, INTERVIEW_TOPICS, type InterviewTopic } from '../data/speaking'
 import { INTERVIEW_TOPICS_2 } from '../data/intermediateContent'
+import { INTERVIEW_TOPICS_1_C, INTERVIEW_TOPICS_2_C, REPEAT_SCENARIOS, type RepeatScenario } from '../data/toefl2026'
+import { normText } from '../lib/dedupe'
 import { addDays, formatKoDate, today } from '../lib/date'
 import { logSession } from '../lib/log'
 import { useSettings } from '../lib/settings'
@@ -18,6 +20,7 @@ import { repeatRateFrom } from '../lib/speakingRate'
 
 type Tab = 'repeat' | 'interview'
 const REPEAT_COUNT = 7
+const TOPICS_BY_LEVEL = { 1: [...INTERVIEW_TOPICS, ...INTERVIEW_TOPICS_1_C], 2: [...INTERVIEW_TOPICS_2, ...INTERVIEW_TOPICS_2_C] }
 
 /** 따라 말하기 발음: 기본은 미국 발음만 */
 type SpeakAccent = 'US' | 'UK' | 'mix'
@@ -29,16 +32,17 @@ function savedAccent(): SpeakAccent {
 
 export function SpeakingPage({ initialTab }: { initialTab?: string }) {
   const [tab, setTab] = useState<Tab>(initialTab === 'interview' ? 'interview' : 'repeat')
-  const [repeatRun, setRepeatRun] = useState<{ items: ListenItem[]; accents: Accent[] } | null>(null)
+  const [repeatRun, setRepeatRun] = useState<{ items: ListenItem[]; accents: Accent[]; scenario?: RepeatScenario } | null>(null)
   const [topic, setTopic] = useState<InterviewTopic | null>(null)
 
-  async function startRepeat() {
-    // 따라 말하기 전용 문장에서, 안 해 본 문장부터 (모자라면 AI가 새로 만든다)
-    const items = await pickListenItems('repeat', REPEAT_COUNT)
+  async function startRepeat(scenario?: RepeatScenario) {
+    // 상황별: 그 장소의 7문장을 순서대로. 아니면 전용 문장에서 안 해 본 것부터 (모자라면 AI가 새로 만든다)
+    const items = scenario ? await scenarioItems(scenario) : await pickListenItems('repeat', REPEAT_COUNT)
     const uk = hasUkVoice()
     const mode = savedAccent()
     setRepeatRun({
       items,
+      scenario,
       accents: items.map((): Accent => (!uk || mode === 'US' ? 'US' : mode === 'UK' ? 'UK' : Math.random() < 0.3 ? 'UK' : 'US')),
     })
   }
@@ -47,9 +51,11 @@ export function SpeakingPage({ initialTab }: { initialTab?: string }) {
     return (
       <RepeatSession
         key={repeatRun.items.map((i) => i.id).join(',')}
-        {...repeatRun}
+        items={repeatRun.items}
+        accents={repeatRun.accents}
+        scenario={repeatRun.scenario}
         onExit={() => setRepeatRun(null)}
-        onAgain={startRepeat}
+        onAgain={async () => startRepeat(repeatRun.scenario && (await nextScenario()))}
       />
     )
   if (topic) return <Interview topic={topic} onExit={() => setTopic(null)} />
@@ -84,7 +90,28 @@ export function SpeakingPage({ initialTab }: { initialTab?: string }) {
 
 /* ───────── 듣고 따라 말하기 ───────── */
 
-function RepeatStart({ onStart }: { onStart: () => void }) {
+/** 상황 문장에 해당하는 문제 행 (seed에서 넣어 둔 것을 문장으로 찾는다) */
+async function scenarioItems(s: RepeatScenario): Promise<ListenItem[]> {
+  const rows = await db.listening.where('type').equals('repeat').toArray()
+  const byText = new Map(rows.map((x) => [normText(x.text), x]))
+  return s.lines.flatMap((l) => byText.get(normText(l.en)) ?? [])
+}
+
+/** 상황마다 끝까지 해 본 횟수 */
+async function scenarioRuns(): Promise<Map<string, number>> {
+  const rows = await db.listening.where('type').equals('repeat').toArray()
+  const seen = new Map(rows.map((x) => [normText(x.text), x.seen]))
+  return new Map(REPEAT_SCENARIOS.map((s) => [s.title, Math.min(...s.lines.map((l) => seen.get(normText(l.en)) ?? 0))]))
+}
+
+/** 가장 적게 해 본 상황 */
+async function nextScenario(): Promise<RepeatScenario> {
+  const runs = await scenarioRuns()
+  return [...REPEAT_SCENARIOS].sort((a, b) => (runs.get(a.title) ?? 0) - (runs.get(b.title) ?? 0))[0]
+}
+
+function RepeatStart({ onStart }: { onStart: (s?: RepeatScenario) => void }) {
+  const runs = useLiveQuery(scenarioRuns)
   const [accent, setAccent] = useState<SpeakAccent>(savedAccent)
   const t = today()
   const recent = useLiveQuery(() => db.sessions.where('date').aboveOrEqual(addDays(t, -13)).toArray(), [t])
@@ -135,9 +162,22 @@ function RepeatStart({ onStart }: { onStart: () => void }) {
         )}
       </div>
       <div className="row">
-        <button className="btn big" onClick={onStart}>
+        <button className="btn big" onClick={() => onStart()}>
           따라 말하기 시작 →
         </button>
+      </div>
+      <h3>상황별로 연습하기</h3>
+      <p className="muted small">
+        실제 시험처럼 한 장소를 안내하는 7문장이 짧은 것부터 긴 것까지 이어져요. 긴 문장은 의미 덩어리로 끊어 기억해 보세요.
+      </p>
+      <div className="scene-grid">
+        {REPEAT_SCENARIOS.map((s) => (
+          <button key={s.title} className="scene" onClick={() => onStart(s)}>
+            <span className="scene-emoji">{s.emoji}</span>
+            <b>{s.title}</b>
+            <span className="muted small">{runs?.get(s.title) ? '완료 ✅' : '7문장'}</span>
+          </button>
+        ))}
       </div>
     </section>
   )
@@ -146,11 +186,13 @@ function RepeatStart({ onStart }: { onStart: () => void }) {
 function RepeatSession({
   items,
   accents,
+  scenario,
   onExit,
   onAgain,
 }: {
   items: ListenItem[]
   accents: Accent[]
+  scenario?: RepeatScenario
   onExit: () => void
   onAgain: () => void
 }) {
@@ -185,7 +227,7 @@ function RepeatSession({
         durationSec: timer.current,
         correct: nw.total ? nw.matched : nr,
         total: nw.total || items.length,
-        summary: `따라 말하기 ${items.length}문장 (통과 ${nr}개)`,
+        summary: `따라 말하기 ${scenario ? scenario.title + ' ' : ''}${items.length}문장 (통과 ${nr}개)`,
       })
     setIdx(idx + 1)
   }
@@ -212,7 +254,7 @@ function RepeatSession({
               AI 인터뷰로 →
             </button>
             <button className="btn ghost" onClick={onAgain}>
-              한 번 더
+              {scenario ? '다음 상황 연습' : '한 번 더'}
             </button>
             <button className="btn ghost" onClick={() => go('home')}>
               오늘의 루틴
@@ -226,7 +268,7 @@ function RepeatSession({
   return (
     <div className="page">
       <header className="page-head">
-        <h1>스피킹 · 따라 말하기</h1>
+        <h1>스피킹 · {scenario ? `${scenario.emoji} ${scenario.title}` : '따라 말하기'}</h1>
         <button className="btn ghost" onClick={onExit}>
           그만하기
         </button>
@@ -234,6 +276,7 @@ function RepeatSession({
       <div className="bar thin">
         <div style={{ width: `${(idx / items.length) * 100}%` }} />
       </div>
+      {scenario && idx === 0 && <p className="muted">{scenario.intro}</p>}
       <RepeatCard key={it.id} item={it} accent={accents[idx]} index={idx} total={items.length} onDone={next} />
     </div>
   )
@@ -247,19 +290,28 @@ interface InterviewPayload {
   feedback?: InterviewFeedback
 }
 
+const topicName = (t: InterviewTopic) => `${t.ko} (${t.title})`
+
 function InterviewStart({ onStart }: { onStart: (t: InterviewTopic) => void }) {
   const settings = useSettings()
-  const [pick, setPick] = useState(() => Math.floor(Math.random() * 4))
+  const [picked, setPick] = useState<number | null>(null)
   const past = useLiveQuery(() => db.sessions.where('activity').equals('conversation').reverse().sortBy('startedAt'))
+  const TOPICS = TOPICS_BY_LEVEL[(settings?.stage ?? 1) >= 2 ? 2 : 1]
+  // 처음엔 아직 안 해 본 주제를 골라 둔다
+  const fresh = useMemo(() => {
+    const done = new Set((past ?? []).map((s) => (s.payload as InterviewPayload | undefined)?.topic))
+    const left = TOPICS.map((_, i) => i).filter((i) => !done.has(topicName(TOPICS[i])))
+    return left.length ? left[Math.floor(Math.random() * left.length)] : 0
+  }, [past, TOPICS])
   if (!settings) return null
-  const TOPICS = settings.stage >= 2 ? INTERVIEW_TOPICS_2 : INTERVIEW_TOPICS
+  const pick = picked ?? fresh
   const cur = TOPICS[pick % TOPICS.length]
   return (
     <>
       <section className="card window orange">
         <h2>AI 인터뷰 (Take an Interview)</h2>
         <p>
-          새 토플 스피킹 두 번째 유형이에요. 면접관이 한 주제로 <b>질문 4개</b>를 차례로 해요. 질문마다 {ANSWER_SEC}초 동안
+          새 토플 스피킹 두 번째 유형이에요. 면접관이 한 주제로 <b>질문 4개</b>(습관 → 묘사 → 경험·가정 → 의견)를 차례로 해요. 질문마다 {ANSWER_SEC}초 동안
           <b> 소리 내어</b> 대답하면, 끝난 뒤 AI가 대답마다 고칠 점과 모범 대답을 한국어로 알려 줘요.
         </p>
         <div className="muted small">주제 고르기</div>
@@ -449,7 +501,7 @@ function Interview({ topic, onExit }: { topic: InterviewTopic; onExit: () => voi
 
   async function evaluate(list: string[]) {
     const qa = topic.questions.map((question, i) => ({ question, said: list[i] ?? '' }))
-    const payload: InterviewPayload = { topic: `${topic.ko} (${topic.title})`, qa }
+    const payload: InterviewPayload = { topic: topicName(topic), qa }
     if (!settings?.geminiKey) {
       await logSession({
         activity: 'conversation',

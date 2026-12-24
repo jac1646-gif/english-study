@@ -52,9 +52,26 @@ export interface BuildItem {
   ko: string
 }
 
+/** 섹션별 제한 시간(초). repeat는 따라 말하기 문장마다 다르다 */
+export interface MockTiming {
+  readingModule: number
+  listeningModule: number
+  build: number
+  email: number
+  discussion: number
+  repeat: number[]
+  interviewSec: number
+}
+
 export interface MockTest {
   id: string
   title: string
+  /** 미니 모의고사 목록에 보이는 소재 */
+  topic?: string
+  /** 미니 모의고사 (영역마다 3문제) */
+  mini?: boolean
+  /** 정하지 않으면 실전 시간(MOCK_TIME) */
+  time?: MockTiming
   reading: { modules: ReadingSet[][] }
   listening: { modules: ListeningSet[][] }
   writing: {
@@ -63,7 +80,7 @@ export interface MockTest {
     discussion: { course: string; professor: string; posts: { name: string; text: string }[] }
   }
   speaking: {
-    repeat: { setting: string; speaker: string; lines: string[] }
+    repeat: { setting: string; speaker: string; lines: string[]; ko?: string[] }
     interview: { setting: string; questions: string[] }
   }
 }
@@ -686,7 +703,7 @@ const TEST2: MockTest = {
  * 정답 위치가 한쪽(B)에 몰리지 않게, 문제마다 정해진 자리로 정답 보기를 옮긴다.
  * (문제 글자로 위치를 정해서 매번 같은 순서로 나온다)
  */
-function spread<T extends { options: string[]; answer: number }>(x: T, key: string): T {
+export function spread<T extends { options: string[]; answer: number }>(x: T, key: string): T {
   let h = 0
   for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0
   const to = h % x.options.length
@@ -714,14 +731,14 @@ function balanced(t: MockTest): MockTest {
 
 export const MOCK_TESTS: MockTest[] = [TEST1, TEST2].map(balanced)
 
-/** 섹션별 제한 시간(초) — 실제 시험 시간을 참고해 정함 */
-export const MOCK_TIME = {
+/** 섹션별 제한 시간(초) — 2026년 개정 시험 시간을 참고해 정함 */
+export const MOCK_TIME: MockTiming = {
   readingModule: 15 * 60,
   listeningModule: 14 * 60,
-  build: 6 * 60,
+  build: 5 * 60 + 50,
   email: 7 * 60,
   discussion: 10 * 60,
-  repeatSec: 12,
+  repeat: [8, 8, 10, 10, 10, 12, 12],
   interviewSec: 45,
 }
 

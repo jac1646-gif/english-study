@@ -1,6 +1,6 @@
 import { db, type Word } from '../db/db'
 import { getProvider, getSettings } from '../lib/settings'
-import { generateJson } from './provider'
+import { generateJson, type Media } from './provider'
 import { addNewListening, addNewSentences } from '../lib/dedupe'
 
 const SYSTEM =
@@ -192,6 +192,8 @@ export async function correctWriting(
     | { kind: 'email'; situation: string; points: string[] }
     | { kind: 'diary'; topic: string }
     | { kind: 'discussion'; question: string; posts: string[] },
+  /** 과제가 그려진 그림 (내 책) */
+  images?: Media[],
 ): Promise<WritingFeedback> {
   const p = await getProvider()
   const taskDesc =
@@ -228,7 +230,7 @@ ${text}
 - score: 0~5 정수 (토플 라이팅 기준: 과제 수행, 문법, 어휘, 구성). summary: 한국어 총평 2~3문장, 잘한 점 먼저.
 ${task.kind === 'email' ? '- points: 꼭 들어가야 할 내용 각각을 썼는지 {point, done}로.\n' : ''}
 JSON 형식: {"score":3,"summary":"...","corrected":"...","corrections":[{"original":"...","fixed":"...","why":"...","category":"..."}],"better":[{"expression":"...","ko":"..."}],"natural":[{"original":"...","natural":"...","why":"..."}],"naturalText":"..."${task.kind === 'email' ? ',"points":[{"point":"...","done":true}]' : ''}}`,
-    SYSTEM, { label: '글을 첨삭하는 중' },
+    SYSTEM, { label: '글을 첨삭하는 중', images },
   )
   return {
     score: Math.max(0, Math.min(5, Math.round(Number(out.score) || 0))),

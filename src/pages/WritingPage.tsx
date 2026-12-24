@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type SentenceItem } from '../db/db'
 import { go } from '../App'
@@ -6,6 +6,7 @@ import { correctWriting, generateSentences, type WritingFeedback } from '../ai/t
 import { BuildSentenceCard } from '../components/BuildSentenceCard'
 import { DIARY_PROMPTS as DIARY_1, EMAIL_PROMPTS as EMAIL_1 } from '../data/writing'
 import { DIARY_PROMPTS_2, EMAIL_PROMPTS_2 } from '../data/intermediateContent'
+import { DISCUSSIONS, EMAIL_PROMPTS_1_C, EMAIL_PROMPTS_2_C } from '../data/toefl2026'
 import { addDays, formatKoDate, today } from '../lib/date'
 import { logSession } from '../lib/log'
 import { speak } from '../lib/speech'
@@ -16,9 +17,10 @@ import { markSentence, pickSentences, sentenceRateFrom } from '../lib/writing'
 
 type Tab = 'build' | 'compose'
 const BUILD_COUNT = 10
+const EMAILS = { 1: [...EMAIL_1, ...EMAIL_PROMPTS_1_C], 2: [...EMAIL_PROMPTS_2, ...EMAIL_PROMPTS_2_C] }
 
 export function WritingPage({ initialTab }: { initialTab?: string }) {
-  const [tab, setTab] = useState<Tab>(initialTab === 'compose' ? 'compose' : 'build')
+  const [tab, setTab] = useState<Tab>(initialTab === 'compose' || initialTab === 'discussion' ? 'compose' : 'build')
   const [run, setRun] = useState<SentenceItem[] | null>(null)
 
   if (run)
@@ -42,13 +44,13 @@ export function WritingPage({ initialTab }: { initialTab?: string }) {
           🧩 문장 만들기
         </button>
         <button className={tab === 'compose' ? 'on' : ''} onClick={() => setTab('compose')}>
-          ✉️ 이메일·일기 첨삭
+          ✉️ 이메일·토론·일기 첨삭
         </button>
       </div>
       {tab === 'build' ? (
         <BuildStart onStart={async () => setRun(await pickSentences(BUILD_COUNT))} />
       ) : (
-        <Compose />
+        <Compose initialKind={initialTab === 'discussion' ? 'discussion' : 'email'} />
       )}
     </div>
   )
@@ -173,7 +175,7 @@ function BuildSession({
           </p>
           <div className="row">
             <button className="btn big" onClick={() => go('writing', { tab: 'compose' })}>
-              이메일·일기 쓰기로 →
+              이메일·토론 쓰기로 →
             </button>
             <button className="btn ghost" onClick={onAgain}>
               한 번 더
@@ -202,9 +204,10 @@ function BuildSession({
   )
 }
 
-/* ───────── 이메일·일기 첨삭 ───────── */
+/* ───────── 이메일·토론·일기 첨삭 ───────── */
 
-type ComposeKind = 'email' | 'diary'
+type ComposeKind = 'email' | 'discussion' | 'diary'
+const KIND_KO: Record<ComposeKind, string> = { email: '이메일', discussion: '학술 토론', diary: '일기' }
 
 interface WritingPayload {
   kind: ComposeKind
@@ -217,14 +220,22 @@ function countWords(s: string) {
   return s.trim() ? s.trim().split(/\s+/).length : 0
 }
 
-function Compose() {
+/** 아직 안 써 본 주제의 번호 (다 써 봤으면 아무거나) */
+function freshIndex(titles: string[], done: Set<string>): number {
+  const left = titles.map((_, i) => i).filter((i) => !done.has(titles[i]))
+  const from = left.length ? left : titles.map((_, i) => i)
+  return from[Math.floor(Math.random() * from.length)]
+}
+
+function Compose({ initialKind }: { initialKind: ComposeKind }) {
   const settings = useSettings()
-  const [kind, setKind] = useState<ComposeKind>('email')
+  const [kind, setKind] = useState<ComposeKind>(initialKind)
   const hi = (settings?.stage ?? 1) >= 2
-  const EMAIL_PROMPTS = hi ? EMAIL_PROMPTS_2 : EMAIL_1
+  const EMAIL_PROMPTS = EMAILS[hi ? 2 : 1]
   const DIARY_PROMPTS = hi ? DIARY_PROMPTS_2 : DIARY_1
-  const [ei, setEi] = useState(() => Math.floor(Math.random() * 100))
+  const [ei, setEi] = useState(0)
   const [di, setDi] = useState(() => Math.floor(Math.random() * 100))
+  const [ti, setTi] = useState(0)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -235,16 +246,32 @@ function Compose() {
     db.sessions.where('activity').equals('writing').reverse().sortBy('startedAt'),
   )
 
+  // 처음 열 때와 새 글을 쓸 때, 안 써 본 주제부터 보여 준다
+  function pickFresh() {
+    const done = new Set((past ?? []).map((s) => (s.payload as WritingPayload | undefined)?.title ?? ''))
+    setEi(freshIndex(EMAIL_PROMPTS.map((x) => x.title), done))
+    setTi(freshIndex(DISCUSSIONS.map((x) => x.title), done))
+  }
+  const loaded = !!past && !!settings
+  useEffect(() => {
+    if (loaded) pickFresh()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded])
+
+  const disc = DISCUSSIONS[ti % DISCUSSIONS.length]
   const email = EMAIL_PROMPTS[ei % EMAIL_PROMPTS.length]
   const diary = DIARY_PROMPTS[di % DIARY_PROMPTS.length]
   const words = countWords(text)
-  const minWords = kind === 'email' ? 40 : 25
+  // 시험 목표는 이메일·토론 모두 100단어. 기초 단계는 조금 낮춰 시작한다
+  const minWords = kind === 'diary' ? 25 : kind === 'email' ? (hi ? 100 : 60) : hi ? 100 : 70
+  const title = kind === 'email' ? email.title : kind === 'discussion' ? disc.title : diary
 
   function reset() {
     setText('')
     setFb(null)
     setErr(null)
     setStartedAt(Date.now())
+    pickFresh()
   }
 
   async function submit() {
@@ -255,7 +282,9 @@ function Compose() {
         text,
         kind === 'email'
           ? { kind: 'email', situation: email.situation, points: email.points }
-          : { kind: 'diary', topic: diary },
+          : kind === 'discussion'
+            ? { kind: 'discussion', question: disc.professor, posts: disc.posts.map((p) => p.text) }
+            : { kind: 'diary', topic: diary },
       )
       setFb(f)
       for (const c of f.corrections)
@@ -266,14 +295,14 @@ function Compose() {
           note: c.why,
           category: c.category || '기타',
         })
-      const payload: WritingPayload = { kind, title: kind === 'email' ? email.title : diary, text, feedback: f }
+      const payload: WritingPayload = { kind, title, text, feedback: f }
       await logSession({
         activity: 'writing',
         startedAt,
         durationSec: timer.current,
         correct: f.score,
         total: 5,
-        summary: `${kind === 'email' ? '이메일' : '일기'} ${words}단어 · 고칠 곳 ${f.corrections.length}개`,
+        summary: `${KIND_KO[kind]} ${words}단어 · 고칠 곳 ${f.corrections.length}개`,
         payload,
       })
     } catch (e) {
@@ -288,10 +317,13 @@ function Compose() {
   return (
     <>
       <section className="card window orange">
-        <h2>{kind === 'email' ? '이메일 쓰기 (Write an Email)' : '영어 일기'}</h2>
+        <h2>{kind === 'email' ? '이메일 쓰기 (Write an Email)' : kind === 'discussion' ? '학술 토론 글쓰기 (Academic Discussion)' : '영어 일기'}</h2>
         <div className="seg small-seg">
           <button className={kind === 'email' ? 'on' : ''} onClick={() => !fb && setKind('email')} disabled={!!fb}>
             ✉️ 이메일
+          </button>
+          <button className={kind === 'discussion' ? 'on' : ''} onClick={() => !fb && setKind('discussion')} disabled={!!fb}>
+            💬 학술 토론
           </button>
           <button className={kind === 'diary' ? 'on' : ''} onClick={() => !fb && setKind('diary')} disabled={!!fb}>
             📔 일기
@@ -322,6 +354,41 @@ function Compose() {
               })}
             </ul>
           </div>
+        ) : kind === 'discussion' ? (
+          <div className="prompt-box">
+            <div className="row spread">
+              <b>{disc.title}</b>
+              {!fb && (
+                <button className="btn ghost small-btn" onClick={() => setTi((ti + 1) % DISCUSSIONS.length)}>
+                  다른 주제 ↻
+                </button>
+              )}
+            </div>
+            <div className="muted small">
+              Your professor is teaching a class on {disc.course}. Write a post responding to the professor&apos;s question.
+            </div>
+            <div className="mock-prof">
+              <b>Professor</b>
+              <p>{disc.professor}</p>
+            </div>
+            {disc.posts.map((p) => (
+              <div key={p.name} className="mock-post">
+                <b>{p.name}</b>
+                <p>{p.text}</p>
+              </div>
+            ))}
+            <details className="frame-help">
+              <summary>💭 아이디어가 안 떠오를 때</summary>
+              <ul>
+                <li>
+                  {disc.posts[0].name} 쪽 근거: {disc.hint[0]}
+                </li>
+                <li>
+                  {disc.posts[1].name} 쪽 근거: {disc.hint[1]}
+                </li>
+              </ul>
+            </details>
+          </div>
         ) : (
           <div className="prompt-box">
             <div className="row spread">
@@ -335,6 +402,8 @@ function Compose() {
           </div>
         )}
 
+        {kind !== 'diary' && <FrameHelp kind={kind} />}
+
         <textarea
           rows={9}
           value={text}
@@ -343,7 +412,9 @@ function Compose() {
           placeholder={
             kind === 'email'
               ? 'Dear Professor Kim,\n\nI am writing to ...\n\nBest regards,\n(이름)'
-              : 'Today I ...'
+              : kind === 'discussion'
+                ? 'I agree with ... that ... However, I think ...'
+                : 'Today I ...'
           }
         />
         <div className="row spread">
@@ -394,6 +465,42 @@ function Compose() {
         </section>
       )}
     </>
+  )
+}
+
+/** 글의 뼈대: 막힐 때 펼쳐 보는 문장 틀 */
+const FRAMES: Record<'email' | 'discussion', { step: string; en: string }[]> = {
+  email: [
+    { step: '인사', en: 'Dear Professor Kim, / Hi Jenny,' },
+    { step: '쓰는 이유 한 문장', en: "I'm writing to let you know that ... / I have a quick question about ..." },
+    { step: '첫째 내용 + 자세히', en: 'Last Friday, I ... Because of this, ...' },
+    { step: '둘째 내용 + 자세히', en: 'On top of that, ... / What I liked most was ...' },
+    { step: '셋째 내용 (부탁·제안)', en: 'Would it be possible to ...? / How about ...?' },
+    { step: '마무리', en: 'Thank you for your time. / I look forward to hearing from you.' },
+  ],
+  discussion: [
+    { step: '다른 학생 의견 받기', en: "I see Elena's point that ... / Victor makes a good point, but ..." },
+    { step: '내 의견 분명히', en: 'In my view, ... / I strongly believe that ...' },
+    { step: '새로운 이유', en: 'The main reason is that ... / What nobody has mentioned yet is ...' },
+    { step: '구체적인 예', en: 'For example, when I was in high school, ...' },
+    { step: '그 결과', en: 'As a result, ... / That experience taught me that ...' },
+    { step: '한 줄 마무리', en: "That's why I think ... / For these reasons, ..." },
+  ],
+}
+
+function FrameHelp({ kind }: { kind: 'email' | 'discussion' }) {
+  return (
+    <details className="frame-help">
+      <summary>🧱 글 뼈대 보기 ({kind === 'email' ? '시험에서는 7분' : '시험에서는 10분'}, 100단어 이상)</summary>
+      <ol>
+        {FRAMES[kind].map((f) => (
+          <li key={f.step}>
+            <b>{f.step}</b> <span className="muted">{f.en}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="muted small">그대로 외우기보다 내 이야기로 바꿔 써 보세요. 마지막 1분은 주어·동사와 철자를 다시 봐요.</p>
+    </details>
   )
 }
 

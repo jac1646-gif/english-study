@@ -20,8 +20,11 @@ const ACT_LABEL: Record<Activity, string> = {
   sentence: '🧩 문장 만들기',
   repeat: '🔁 따라 말하기',
   conversation: '🎙️ AI 인터뷰',
-  writing: '✉️ 이메일·일기 첨삭',
-  mock: '🏁 실전 모의고사',
+  writing: '✉️ 이메일·토론·일기 첨삭',
+  mock: '🏁 모의고사',
+  reading: '📖 리딩',
+  talk: '📻 대화·공지·강연',
+  book: '📘 내 책',
 }
 
 export function RecordsPage() {

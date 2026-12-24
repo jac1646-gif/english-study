@@ -13,6 +13,10 @@ export type NavIconName =
   | 'speaking'
   | 'writing'
   | 'mock'
+  | 'mini'
+  | 'guide'
+  | 'book'
+  | 'reading'
   | 'ranking'
   | 'words'
   | 'mistakes'
@@ -162,6 +166,53 @@ const GLYPHS: Record<NavIconName, { blob: ReactNode; line: ReactNode }> = {
         <path d="M8.6 6h14.2l-3.2 5.2 3.2 5.2H8.6" />
         <Face x={14.6} y={10.6} s={0.7} />
         <path d="M5.6 26.8h6" />
+      </>
+    ),
+  },
+  reading: {
+    blob: <rect x="7.5" y="6" width="15" height="19" rx="1.8" fill={C.sky} transform="translate(.8 .8)" />,
+    line: (
+      <>
+        <path d="M7 5.4h11.6l4 4v15.8H7Z" />
+        <path d="M18.4 5.6v4h4" />
+        <path d="M10 13.4h9.4M10 16.6h6" />
+        <circle cx="20.4" cy="20.4" r="4.2" fill="#fff" />
+        <path d="M23.6 23.6l3.4 3.4" />
+        <Face x={20.4} y={19.8} s={0.62} />
+      </>
+    ),
+  },
+  mini: {
+    blob: <circle cx="17" cy="18" r="8.4" fill={C.green} />,
+    line: (
+      <>
+        <circle cx="16" cy="17.4" r="8.8" />
+        <path d="M13.4 5h5.2M16 5v3.4" />
+        <path d="M23.4 9l2 2" />
+        <path d="M16 17.4v-4.6" />
+        <Face x={16} y={19.4} s={0.8} />
+      </>
+    ),
+  },
+  guide: {
+    blob: <path d="M16.5 5.5a7.6 7.6 0 0 1 4.4 13.8v3h-8.8v-3A7.6 7.6 0 0 1 16.5 5.5Z" fill={C.yellow} transform="translate(.6 .6)" />,
+    line: (
+      <>
+        <path d="M16 5a7.8 7.8 0 0 1 4.4 14.2v3h-8.8v-3A7.8 7.8 0 0 1 16 5Z" />
+        <path d="M12.4 24.8h7.2M13.8 27.2h4.4" />
+        <Face x={16} y={12.6} s={0.85} />
+        <path d="M5 6.6l2 1.2M27 6.6l-2 1.2M3.8 13.4h2.2M28.2 13.4H26" />
+      </>
+    ),
+  },
+  book: {
+    blob: <path d="M8.5 5.5h15v18h-15a2.6 2.6 0 0 0-2 1V8a2.6 2.6 0 0 1 2-2.5Z" fill={C.sky} transform="translate(.8 .8)" />,
+    line: (
+      <>
+        <path d="M24.6 22.4V4.8H9.2A2.8 2.8 0 0 0 6.4 7.6v17" />
+        <path d="M24.6 22.4H9.2a2.4 2.4 0 1 0 0 4.8h15.4Z" />
+        <path d="M19.6 4.8v5.4l-1.8-1.5-1.8 1.5V4.8" />
+        <Face x={15} y={15.8} s={0.9} />
       </>
     ),
   },

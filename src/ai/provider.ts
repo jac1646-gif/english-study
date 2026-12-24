@@ -1,3 +1,9 @@
+/** 글과 함께 보내는 소리나 그림 */
+export interface Media {
+  mime: string
+  base64: string
+}
+
 /**
  * AI 제공자 인터페이스.
  * 지금은 Gemini를 쓰고, 나중에 Claude로 바꾸려면 이 인터페이스를 구현한
@@ -6,7 +12,7 @@
 export interface AIProvider {
   readonly name: string
   /** 프롬프트를 보내고 텍스트 답을 받는다. json=true면 JSON 문자열을 요청한다. */
-  generate(prompt: string, opts?: { json?: boolean; system?: string; audio?: { mime: string; base64: string }; fast?: boolean }): Promise<string>
+  generate(prompt: string, opts?: { json?: boolean; system?: string; audio?: Media; images?: Media[]; fast?: boolean }): Promise<string>
 }
 
 export class AIError extends Error {}
@@ -44,7 +50,8 @@ export async function trackAi<T>(label: string, work: Promise<T>): Promise<T> {
 }
 
 export interface JsonOpts {
-  audio?: { mime: string; base64: string }
+  audio?: Media
+  images?: Media[]
   /** 빨리 답해야 하는 요청 (가벼운 모델, 생각 끄기) */
   fast?: boolean
   /** 로딩창에 보여 줄 설명 */
@@ -54,7 +61,7 @@ export interface JsonOpts {
 }
 
 export async function generateJson<T>(p: AIProvider, prompt: string, system?: string, opts: JsonOpts = {}): Promise<T> {
-  const req = p.generate(prompt, { json: true, system, audio: opts.audio, fast: opts.fast })
+  const req = p.generate(prompt, { json: true, system, audio: opts.audio, images: opts.images, fast: opts.fast })
   const text = opts.quiet ? await req : await trackAi(opts.label ?? 'AI가 작업하는 중', req)
   try {
     return JSON.parse(text) as T
