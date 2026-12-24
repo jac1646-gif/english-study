@@ -6,6 +6,7 @@ import { ReadingPage } from './pages/ReadingPage'
 import { MockPage } from './pages/MockPage'
 import { RankingPage } from './pages/RankingPage'
 import { startDriveSync } from './lib/gdrive'
+import { startBookDrive } from './lib/bookDrive'
 import { AiLoading } from './components/AiLoading'
 import { applyGraduateRuleIfNeeded, seedBankIfNeeded, seedExtraContentIfNeeded, seedIfNeeded, seedIntermediateContentIfNeeded, seedIntermediateIfNeeded, seedListeningIfNeeded, seedToefl2026IfNeeded, seedWritingIfNeeded } from './db/seed'
 import { NavIcon, type NavIconName } from './components/NavIcon'
@@ -104,6 +105,7 @@ export default function App() {
       .then(applyGraduateRuleIfNeeded)
       .then(() => {
         setReady(true)
+        startBookDrive()
         startDriveSync()
       })
     const h = () => setLoc(readHash())

@@ -5,7 +5,7 @@
  * 서버 없이 브라우저에서 바로 드라이브 API를 부른다.
  */
 import { useSyncExternalStore } from 'react'
-import { isFreshLocal, makeBackup, onDataChange, restoreBackup, type BackupData } from './backup'
+import { hasBookNotes, isFreshLocal, makeBackup, onDataChange, restoreBackup, type BackupData } from './backup'
 
 /** 구글 클라우드에서 만든 OAuth 클라이언트 ID (공개돼도 되는 값) */
 export const GOOGLE_CLIENT_ID: string = import.meta.env.VITE_GOOGLE_CLIENT_ID ||
@@ -18,6 +18,7 @@ const DEBOUNCE_MS = 15_000
 const LS_EMAIL = 'gdriveEmail'
 const LS_SYNCED = 'gdriveSyncedAt' // 마지막으로 드라이브와 맞춘 드라이브 파일 시각
 const LS_DIRTY = 'gdriveDirty' // 아직 못 올린 변경이 있음
+const LS_BOOK = 'gdriveHasBook' // 내 책 필기까지 넣어 올린 적이 있음
 const SS_TOKEN = 'gdriveToken'
 
 export type DriveState =
@@ -163,6 +164,17 @@ function requestToken(prompt: '' | 'consent' | 'select_account'): Promise<string
 
 /* ---------- 드라이브 API ---------- */
 
+const readyFns = new Set<() => void>()
+const offFns = new Set<() => void>()
+/** 드라이브에 연결되고 기록 맞추기가 끝날 때마다 부른다 (책 파일 백업용) */
+export const onDriveReady = (f: () => void) => void readyFns.add(f)
+export const onDriveDisconnect = (f: () => void) => void offFns.add(f)
+export const hasDriveToken = () => validToken() != null
+
+export async function driveApi(path: string, init: RequestInit = {}): Promise<Response> {
+  return api(path, init)
+}
+
 async function api(path: string, init: RequestInit = {}): Promise<Response> {
   const t = validToken()
   if (!t) throw new NeedLogin()
@@ -174,7 +186,11 @@ async function api(path: string, init: RequestInit = {}): Promise<Response> {
     token = null
     throw new NeedLogin()
   }
-  if (!r.ok) throw new Error(`드라이브 오류 (${r.status})`)
+  if (!r.ok) {
+    const why = await r.text().catch(() => '')
+    if (/storageQuotaExceeded/.test(why)) throw new Error('구글 드라이브 저장 공간이 모자라요.')
+    throw new Error(`드라이브 오류 (${r.status})`)
+  }
   return r
 }
 class NeedLogin extends Error {
@@ -249,6 +265,7 @@ function markSynced(f: DriveFile) {
 async function upload(): Promise<void> {
   const f = await writeFile(cachedFile ?? (await findFile()), await makeBackup())
   markSynced(f)
+  lsSet(LS_BOOK, '1')
 }
 
 /**
@@ -296,12 +313,13 @@ async function reconcile(askUser: boolean): Promise<void> {
   }
 }
 
-async function run(job: () => Promise<void>, okMsg: string | null = null) {
+async function run(job: () => Promise<void>, okMsg: string | null = null, login = false) {
   if (busy) return
   busy = true
   try {
     await job()
     setStatus({ state: 'idle', message: okMsg })
+    if (login) readyFns.forEach((f) => f())
   } catch (e) {
     if (e instanceof NeedLogin) setStatus({ state: 'needs-login', message: null })
     else setStatus({ state: 'error', message: (e as Error).message })
@@ -327,7 +345,7 @@ export async function connectDrive(): Promise<void> {
   }
   lsSet(LS_EMAIL, email)
   setStatus({ email })
-  await run(() => reconcile(true), '연결했어요. 이제 공부 기록이 자동으로 드라이브에 저장돼요.')
+  await run(() => reconcile(true), '연결했어요. 이제 공부 기록이 자동으로 드라이브에 저장돼요.', true)
 }
 
 export async function backupNow(): Promise<void> {
@@ -368,6 +386,7 @@ export function disconnectDrive(): void {
   lsSet(LS_EMAIL, null)
   lsSet(LS_SYNCED, null)
   lsSet(LS_DIRTY, null)
+  offFns.forEach((f) => f())
   if (t) loadGis().then((g) => g.accounts.oauth2.revoke(t)).catch(() => {})
   setStatus({ state: 'off', email: null, lastSaved: null, message: '연결을 끊었어요. 드라이브에 있는 백업은 그대로 남아 있어요.' })
 }
@@ -396,7 +415,11 @@ export function startDriveSync(): void {
   onDataChange(scheduleUpload)
 
   // 토큰이 살아 있으면(같은 탭에서 새로고침) 바로 맞춰 본다
-  if (status.email && validToken()) run(() => reconcile(false))
+  void (async () => {
+    // 예전 버전에서 남긴 책 필기는 아직 드라이브에 없으니 한 번 올린다
+    if (status.email && !ls(LS_BOOK) && (await hasBookNotes())) scheduleUpload()
+    if (status.email && validToken()) await run(() => reconcile(false), null, true)
+  })()
 
   // 로그인은 클릭 안에서만 창을 띄울 수 있어서, 만료됐으면 다음 클릭 때 다시 받는다
   document.addEventListener(
@@ -409,7 +432,7 @@ export function startDriveSync(): void {
       requestToken('')
         .then(() => {
           busy = false
-          return run(() => reconcile(true))
+          return run(() => reconcile(true), null, true)
         })
         .catch(() => {
           busy = false

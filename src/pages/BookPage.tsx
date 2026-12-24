@@ -3,12 +3,15 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { bookDb, patchPage } from '../book/bookDb'
 import { AudioTab } from '../book/BookAudio'
+import { BookDriveBox, BookDriveLine } from '../book/BookDriveBox'
 import { importFiles } from '../book/importer'
 import { PageCanvas, type Tool } from '../book/PageCanvas'
 import { closePdf, savedPdf } from '../book/pdf'
 import { SheetTab } from '../book/SheetTab'
 import { AskTab, NoteTab, WordTab } from '../book/SideTabs'
 import { BOOK_CHAPTERS, KNOWN_PAGES, printedPage, unitAt } from '../data/bookIndex'
+import { BOOK_RESTORED } from '../lib/backup'
+import { syncBook } from '../lib/bookDrive'
 import { logSession } from '../lib/log'
 import { useStudyTimer } from '../lib/useStudyTimer'
 
@@ -41,6 +44,13 @@ export function BookPage({ initialPage }: { initialPage?: number }) {
     })
   }, [])
   useEffect(open, [open])
+  // 드라이브에서 필기를 불러오면 열려 있던 답안지가 옛 내용으로 덮어쓰지 않게 새로 그린다
+  const [turn, setTurn] = useState(0)
+  useEffect(() => {
+    const f = () => setTurn((n) => n + 1)
+    window.addEventListener(BOOK_RESTORED, f)
+    return () => window.removeEventListener(BOOK_RESTORED, f)
+  }, [])
 
   if (doc === undefined) return <div className="page"><h1>내 책</h1><p className="muted">책을 여는 중…</p></div>
   if (!doc)
@@ -55,14 +65,15 @@ export function BookPage({ initialPage }: { initialPage?: number }) {
           </p>
           {err && <p className="bad-text">{err}</p>}
           <Importer onDone={open} big />
+          <BookDriveLine />
+          <BookDriveBox empty onFetched={open} />
           <p className="muted small">
-            🔒 파일은 지금 이 브라우저 안에만 저장돼요. 인터넷에 올라가지 않고, 구글 드라이브 백업에도 들어가지 않아요. 다른 컴퓨터나 휴대폰에서는
-            거기서 한 번 더 넣어야 해요.
+            🔒 파일은 이 브라우저에 저장되고, 구글로 연결했으면 나만 볼 수 있는 내 구글 드라이브에도 백업돼요. 사이트나 다른 사람에게는 올라가지 않아요.
           </p>
         </section>
       </div>
     )
-  return <Reader key={doc.fingerprints[0] ?? 'book'} doc={doc} initialPage={initialPage} reopen={() => { setDoc(undefined); open() }} />
+  return <Reader key={`${doc.fingerprints[0] ?? 'book'}:${turn}`} doc={doc} initialPage={initialPage} reopen={() => { setDoc(undefined); open() }} />
 }
 
 /** 파일 넣기: 누르거나 끌어다 놓기 */
@@ -81,6 +92,7 @@ function Importer({ onDone, big }: { onDone: () => void; big?: boolean }) {
     try {
       const pdf = (await bookDb.files.get('pdf'))?.name
       setMsg(await importFiles(files, setBusy))
+      void syncBook()
       const now = await bookDb.files.get('pdf')
       if (now && (big || now.name !== pdf || files.some((f) => /\.pdf$/i.test(f.name)))) onDone()
     } catch (e) {
@@ -237,7 +249,7 @@ function Reader({ doc, initialPage, reopen }: { doc: PDFDocumentProxy; initialPa
     setTab(t)
   }
   async function removeAll() {
-    await Promise.all([bookDb.files.clear(), bookDb.tracks.clear(), bookDb.scripts.clear()])
+    await Promise.all([bookDb.files.clear(), bookDb.tracks.clear()])
     closePdf()
     reopen()
   }
@@ -255,6 +267,8 @@ function Reader({ doc, initialPage, reopen }: { doc: PDFDocumentProxy; initialPa
           </button>
         </div>
       </header>
+
+      <BookDriveLine />
 
       {panel === 'index' && (
         <section className="card bk-index">
@@ -434,10 +448,10 @@ function Files({ reopen, removeAll }: { reopen: () => void; removeAll: () => Pro
         <b>{file?.name}</b> <span className="muted small">{file?.mb}MB · 음성 {count}개</span>
       </p>
       <Importer onDone={reopen} />
-      <p className="muted small">🔒 파일·필기·메모·답안지는 이 브라우저 안에만 있어요. 오답 노트로 보낸 문제 번호와 정답·해설, 단어는 다른 기록처럼 백업돼요.</p>
+      <BookDriveBox onFetched={reopen} />
       {sure ? (
         <div className="bk-mini-row">
-          <span className="small">책과 음성을 이 브라우저에서 지울까요? 필기와 답안지는 남아요.</span>
+          <span className="small">책과 음성을 이 브라우저에서 지울까요? 필기와 답안지, 드라이브 백업은 남아요.</span>
           <button className="btn danger small-btn" onClick={removeAll}>지우기</button>
           <button className="btn ghost small-btn" onClick={() => setSure(false)}>취소</button>
         </div>

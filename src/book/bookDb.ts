@@ -1,6 +1,6 @@
 /**
- * '내 책' 파일과 필기를 이 브라우저에만 저장한다.
- * 학습 기록 DB와 나눠 두어서 구글 드라이브 백업에 책 파일이 들어가지 않는다.
+ * '내 책' 파일과 필기를 이 브라우저에 저장한다. 사이트 서버나 저장소에는 올라가지 않는다.
+ * 드라이브에 연결하면 필기는 공부 기록과 함께(lib/backup.ts), 파일은 따로(lib/bookDrive.ts) 내 드라이브에 백업된다.
  */
 import Dexie, { type Table } from 'dexie'
 import type { SheetForm } from '../data/bookIndex'
@@ -29,13 +29,15 @@ export interface Stroke {
   pts: number[]
 }
 
+export const trackKey = (t: { folder: string; name: string }) => `${t.folder}/${t.name}`
+
 export interface PageNote {
   page: number
   marked?: 0 | 1
   note?: string
   strokes?: Stroke[]
-  /** 이 쪽에 직접 연결한 음성 id */
-  tracks?: number[]
+  /** 이 쪽에 직접 연결한 음성 (trackKey). 다른 컴퓨터로 옮겨도 이어지게 번호 대신 이름을 쓴다 */
+  tracks?: string[]
 }
 
 export interface SheetResult {
@@ -70,6 +72,13 @@ class BookDB extends Dexie {
   constructor() {
     super('english-study-book')
     this.version(1).stores({ files: 'key', tracks: '++id, name', pages: 'page, marked', sheets: 'key', scripts: 'key' })
+    this.version(2).upgrade(async (tx) => {
+      const names = new Map<number, string>()
+      await tx.table<Track, number>('tracks').each((t) => void names.set(t.id!, trackKey(t)))
+      await tx.table('pages').toCollection().modify((p: { tracks?: (number | string)[] }) => {
+        if (p.tracks) p.tracks = p.tracks.map((x) => (typeof x === 'number' ? names.get(x) : x)).filter((x) => x != null)
+      })
+    })
   }
 }
 
