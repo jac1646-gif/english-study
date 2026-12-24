@@ -21,6 +21,18 @@ export interface BookUnit {
   ans: [number, number]
   /** 소리를 듣고 푸는 문제 */
   audio?: boolean
+  /** 고르는 것이 A~D가 아닐 때 화면에 보여 줄 이름 (둘 중 고르기 등) */
+  opts?: string[]
+  /** 글로 답해서 AI가 뜻을 보고 채점하는 문제 */
+  free?: boolean
+  /** 정답이 하나가 아닌 메모. 오답 노트에 담지 않는다 */
+  open?: boolean
+  /** 기초 단원 QUIZ의 Basic Skill 번호 */
+  skill?: number
+  /** 설명 쪽에 있는 예제 */
+  example?: boolean
+  /** 채점하는 AI에게 알려 주는 말 */
+  hint?: string
 }
 
 type Row = [label: string, from: number, to: number, q0: number, q1: number, a0: number, a1: number]
@@ -32,7 +44,91 @@ const make = (id: string, form: SheetForm, rows: Row[], extra: Partial<BookUnit>
 const pairs = (label: string, page: number, ans: number): Row[] =>
   Array.from({ length: 10 }, (_, i) => [label, page + i, page + i, i * 2 + 1, i * 2 + 2, ans + i, ans + i])
 
+/** 기초 단원의 QUIZ */
+const quiz = (form: SheetForm, name: string, skill: number, from: number, to: number, q1: number, a0: number, a1: number, extra: Partial<BookUnit> = {}) =>
+  make('quiz', form, [[`${name} QUIZ ${skill}`, from, to, 1, q1, a0, a1]], { skill, ...extra })
+/** 설명 쪽에 있는 예제 */
+const example = (id: string, form: SheetForm, rows: Row[], extra: Partial<BookUnit> = {}) => make(id, form, rows, { example: true, ...extra })
+
+const PAIR = { opts: ['앞', '뒤'] }
+
 export const BOOK_UNITS: BookUnit[] = [
+  // 기초 단원
+  ...quiz('choice', '단어 완성', 1, 13, 13, 3, 397, 397, PAIR),
+  ...quiz('choice', '단어 완성', 2, 15, 15, 10, 397, 397, PAIR),
+  ...quiz('choice', '단어 완성', 3, 17, 17, 10, 398, 398, PAIR),
+  ...quiz('text', '단어 완성', 4, 19, 19, 5, 398, 399, {
+    free: true,
+    hint: '학생은 빗금으로 나뉜 구의 종류를 차례대로 적었어. 종류와 순서가 해설과 같으면 ok. 기호, 띄어쓰기, 줄임말은 무시해. 주어인 구를 표시하지 않았거나 틀렸으면 ok는 그대로 두고 why에서 어느 구가 주어인지 알려 줘. "동사"와 "동사구"는 같은 것으로 봐.',
+  }),
+  ...quiz('text', '단어 완성', 5, 21, 21, 10, 399, 400, {
+    free: true,
+    hint: '학생은 문장 해석만 적었어. 뜻이 통하면 표현이 달라도 ok. answer는 해설의 해석. why에는 접속사가 무엇이고 어떤 절을 이끄는지, 각 절의 주어와 동사가 무엇인지 알려 줘.',
+  }),
+  ...quiz('choice', '실용문 읽기', 1, 35, 35, 2, 406, 406),
+  ...quiz('choice', '실용문 읽기', 2, 37, 37, 3, 407, 407),
+  ...quiz('text', '학술 지문', 1, 59, 59, 10, 418, 419, {
+    free: true,
+    hint: '학생은 문장 해석을 적었어. 앞에서부터 끊어 읽은 어순이어도 되고, 뜻이 통하면 표현이 달라도 ok. answer는 해설의 해석. why에는 어디서 끊어 읽는지와 놓친 뜻을 알려 줘.',
+  }),
+  ...quiz('choice', '학술 지문', 2, 62, 63, 5, 419, 420),
+  ...quiz('choice', '응답 고르기', 1, 89, 89, 3, 426, 426, { ...PAIR, audio: true }),
+  ...quiz('choice', '응답 고르기', 3, 93, 93, 2, 426, 426, { audio: true }),
+  ...quiz('choice', '응답 고르기', 4, 95, 95, 2, 426, 427, { audio: true }),
+  ...quiz('choice', '응답 고르기', 5, 97, 97, 5, 427, 428, { audio: true }),
+  ...quiz('text', '문장 만들기', 1, 181, 181, 5, 464, 464),
+  ...quiz('text', '문장 만들기', 2, 183, 183, 5, 464, 465),
+  ...quiz('text', '문장 만들기', 3, 185, 185, 5, 465, 465),
+  ...quiz('text', '이메일', 1, 203, 203, 3, 470, 470, {
+    free: true, open: true,
+    hint: '이메일에 쓸 세 가지 포인트의 아이디어 메모야. 1, 2, 3번이 포인트 1, 2, 3이야. 정답은 하나가 아니니 포인트에 맞고 글로 이어 쓸 만하면 ok. 한국어로 적어도 괜찮아. answer는 해설의 예시를 짧게, why에는 어떻게 더 구체적으로 쓸지 알려 줘.',
+  }),
+  ...quiz('essay', '이메일', 2, 205, 205, 1, 471, 471),
+  ...quiz('choice', '학술 토론', 1, 217, 217, 5, 480, 480, {
+    textQ: [1, 4], opts: ['위', '아래'], free: true, open: true,
+    hint: '표를 채우는 아이디어 메모야. 1번은 첫째 의견의 근거, 2번은 첫째 의견의 예시, 3번은 둘째 의견의 근거, 4번은 둘째 의견의 예시, 5번은 고른 의견(A는 첫째, B는 둘째)이야. 정답은 하나가 아니니 의견을 잘 받쳐 주면 ok. 한국어로 적어도 괜찮아. 1~4번의 answer는 해설의 예시를 짧게, why에는 어떻게 더 구체적으로 쓸지 알려 줘. 5번은 무엇을 골라도 ok이고 answer는 학생 답 그대로, why에는 그 의견을 고를 때 쓰기 좋은 근거를 알려 줘.',
+  }),
+  ...quiz('essay', '학술 토론', 2, 219, 219, 1, 481, 481),
+  ...quiz('speak', '따라 말하기', 1, 233, 233, 7, 490, 490, { audio: true }),
+  ...quiz('speak', '따라 말하기', 2, 235, 235, 5, 491, 491, { audio: true }),
+  ...quiz('choice', '인터뷰', 1, 265, 265, 4, 495, 495, {
+    audio: true, opts: ['①', '②', '③', '④', '⑤'],
+    hint: '질문 패턴 번호를 고르는 문제야. ①은 A, ②는 B, ③은 C, ④는 D, ⑤는 E로 답해.',
+  }),
+  ...quiz('speak', '인터뷰', 2, 268, 269, 4, 495, 497, { audio: true }),
+  // 설명 쪽의 예제
+  ...example('ex', 'text', [
+    ['단어 완성 예제', 10, 10, 1, 10, 11, 11],
+    ['단어 완성 예제', 22, 22, 1, 10, 23, 23],
+    ['문장 만들기 예제', 178, 178, 1, 1, 179, 179],
+    ['문장 만들기 예제', 186, 186, 1, 1, 187, 187],
+  ]),
+  ...example('ex', 'choice', [
+    ['실용문 읽기 예제', 32, 32, 1, 2, 33, 33],
+    ['실용문 읽기 예제', 36, 36, 1, 2, 36, 36],
+    ['실용문 읽기 예제', 38, 38, 1, 2, 40, 40],
+    ['학술 지문 예제', 54, 55, 1, 5, 56, 56],
+    ['학술 지문 예제', 61, 61, 1, 2, 61, 61],
+    ['학술 지문 예제', 64, 64, 1, 3, 66, 66],
+  ]),
+  ...example('tip', 'choice', Array.from({ length: 8 }, (_, i): Row => ['학술 지문 예제', 67 + i, 67 + i, 1, i ? 1 : 2, 67 + i, 67 + i])),
+  ...example('ex', 'choice', [
+    ['응답 고르기 예제', 86, 86, 1, 1, 87, 87],
+    ['응답 고르기 예제', 98, 98, 1, 1, 98, 98],
+    ['대화 듣기 예제', 114, 115, 1, 2, 116, 116],
+    ['대화 듣기 예제', 120, 121, 1, 2, 121, 121],
+    ['공지 듣기 예제', 134, 135, 1, 2, 135, 135],
+    ['공지 듣기 예제', 138, 139, 1, 2, 139, 139],
+    ['강연 듣기 예제', 152, 153, 1, 4, 154, 155],
+    ['강연 듣기 예제', 160, 163, 1, 4, 164, 164],
+  ], { audio: true }),
+  ...example('ex', 'essay', [
+    ['이메일 예제', 200, 200, 1, 1, 201, 201],
+    ['이메일 예제', 206, 206, 1, 1, 207, 207],
+    ['학술 토론 예제', 214, 214, 1, 1, 215, 215],
+    ['학술 토론 예제', 220, 220, 1, 1, 221, 221],
+  ]),
+  // 실전 문제
   ...make('r1', 'text', [
     ['단어 완성 연습', 28, 28, 1, 30, 401, 402],
     ['단어 완성 연습', 29, 29, 31, 60, 402, 403],
@@ -189,6 +285,21 @@ export const BOOK_CHAPTERS: { group: string; items: { label: string; page: numbe
   },
 ]
 
+/** 해설이 문제와 다른 쪽에 있는지 */
+export const answersApart = (u: BookUnit) => u.ans[0] > u.to
+
+/** AI에게 이 단원의 어느 문제를 볼지 알려 주는 말 */
+export function unitHint(u: BookUnit): string {
+  return [
+    u.skill && `문제 쪽에서는 "QUIZ" 칸의 문제만 봐. 해설 쪽에서는 "QUIZ Basic Skill ${u.skill}" 부분만 봐.`,
+    u.example && '영어 문제 상자의 문제만 봐. 아래에서 설명하려고 다시 보여 주는 같은 문제는 세지 마. 정답은 설명, 표시, 정답 칸에서 확인해.',
+    `번호가 인쇄되지 않은 문제는 나오는 순서대로 ${u.q[0]}번부터 세.`,
+    u.hint,
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
 /** 책 종이에 인쇄된 쪽 번호 */
 export function printedPage(p: number): string | null {
   if (p >= 3 && p <= 393) return `${p + 6}쪽`
@@ -203,23 +314,30 @@ const oneThenTwo = (page: number, start: number, first: number) => (page === sta
 /** 그 쪽에 인쇄된 음성 이름. '_'로 끝나면 그 이름으로 시작하는 음성 전부 */
 export function trackNames(p: number): string[] {
   const inR = (a: number, b: number) => p >= a && p <= b
-  if (inR(86, 97)) return ['L1_01_']
+  if (p === 86) return ['L1_01_01']
+  if (p === 89) return ['L1_01_04', 'L1_01_05', 'L1_01_06']
+  if (p === 93 || p === 95 || p === 97) return [`L1_01_${12 + (p - 93) / 2}`]
+  if (inR(87, 97)) return ['L1_01_']
+  if (p === 98) return ['L1_02']
   if (inR(106, 113)) return [1, 2, 3].map((k) => `L1_02_${pad((p - 106) * 3 + k)}`)
   if (inR(114, 117)) return ['L2_01']
-  if (p === 120) return ['L2_02']
+  if (inR(120, 121)) return ['L2_02']
   if (inR(124, 133)) return [`L2_02_${pad((p - 124) * 2 + 1)}${pad((p - 124) * 2 + 2)}`]
   if (inR(134, 137)) return ['L3_01']
-  if (p === 138) return ['L3_02']
+  if (inR(138, 139)) return ['L3_02']
   if (inR(142, 151)) return [`L3_02_${pad((p - 142) * 2 + 1)}${pad((p - 142) * 2 + 2)}`]
   if (inR(152, 159)) return ['L4_01']
-  if (p === 160) return ['L4_02']
+  if (inR(160, 163)) return ['L4_02']
   if (inR(166, 175)) {
     const s = Math.floor((p - 166) / 2) * 4
     return [`L4_02_${pad(s + 1)}${pad(s + 4)}`]
   }
+  if (p === 235) return [2, 3, 4, 5, 6].map((k) => `S1_01_${pad(k)}`)
   if (inR(230, 235)) return ['S1_01_']
   for (const [start, first] of [[242, 1], [246, 8], [250, 15], [254, 22]] as const)
     if (inR(start, start + 3)) return oneThenTwo(p, start, first).map((n) => `S1_02_${pad(n)}`)
+  if (p === 265) return [5, 6, 7, 8].map((k) => `S2_01_${pad(k)}`)
+  if (inR(268, 269)) return [1, 2].map((k) => `S2_01_${pad(8 + (p - 268) * 2 + k)}`)
   if (inR(258, 269)) return ['S2_01_']
   if (inR(274, 281)) return [1, 2].map((k) => `S2_02_${pad((p - 274) * 2 + k)}`)
   for (const [t, l1, l2, s] of [['T1', 307, 316, 331], ['T2', 363, 372, 387]] as const) {

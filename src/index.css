@@ -953,6 +953,7 @@ a.btn { text-decoration: none; }
 .bk-qn { font-weight: 800; text-align: right; padding-right: 4px; }
 .bk-abcd { display: flex; gap: 8px; }
 .bk-abcd button { width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid var(--ink); background: #fff; font: 800 15px/1 var(--body); color: var(--ink); cursor: pointer; padding: 0; }
+.bk-abcd { flex-wrap: wrap; }
 .bk-abcd button.on { background: var(--ink); color: #fff; }
 .bk-abcd button.right { box-shadow: 0 0 0 3px var(--good); }
 .bk-abcd button:disabled { cursor: default; }
@@ -1034,6 +1035,22 @@ a.btn { text-decoration: none; }
 .bk .bk-spots .bk-blank.right { background: #c9f0d5; border-color: var(--good); cursor: pointer; }
 .bk .bk-spots .bk-blank.wrong { background: #ffd0d0; border-color: var(--bad); cursor: pointer; }
 .bk .bk-spots .bk-blank.focus { outline: 2px solid var(--ink); }
+.bk-opt.pair i { right: auto; left: 50%; top: 0; transform: translate(-50%, -85%); }
+.bk-opt.pill.on { background: var(--btn-orange); }
+.bk-opt.pair:not(.on, .right, .wrong) { background: rgba(255, 210, 63, .16); border-color: #d8cfae; }
+.bk .bk-spots .bk-write, .bk-review-page .bk-spots .bk-write { border: 1.5px dashed #c9c4d6; border-radius: 6px; background: rgba(255, 246, 207, .45); padding: .15em .4em; font-family: var(--body); font-weight: 600; line-height: 1.35; resize: none; min-width: 0; min-height: 0; overflow: auto; color: var(--ink); }
+.bk .bk-spots .bk-write::placeholder { color: #a39db3; font-weight: 500; }
+.bk .bk-spots .bk-write:hover { border-color: var(--ink); }
+.bk .bk-spots .bk-write:focus { background: #fffdf3; border: 1.5px solid var(--btn-orange); outline: 1px solid var(--btn-orange); box-shadow: none; z-index: 2; }
+.bk .bk-spots .bk-write.essay { padding: .6em .7em; line-height: 1.5; font-weight: 500; }
+.bk .bk-spots .bk-write.right, .bk-review-page .bk-write.right { background: #dcf6e4; border: 1.5px solid var(--good); cursor: pointer; }
+.bk .bk-spots .bk-write.wrong, .bk-review-page .bk-write.wrong { background: #ffe1e1; border: 1.5px solid var(--bad); cursor: pointer; }
+.bk .bk-spots .bk-write.focus { outline: 2px solid var(--ink); }
+.bk-link { background: rgba(255, 246, 207, .6); border: 1.5px dashed #c9c4d6; border-radius: 6px; font-weight: 700; line-height: 1.6; cursor: pointer; }
+.bk-link:hover { border-color: var(--ink); }
+.bk-phrases { z-index: 5; display: flex; flex-wrap: wrap; gap: 5px; background: #fff; border: 1.5px solid var(--ink); border-radius: 12px; padding: 7px; box-shadow: 0 6px 18px rgba(28, 27, 58, .2); }
+.bk-phrases button { font: 700 13px/1.2 var(--body); color: var(--ink); background: var(--btn-yellow); border: 1.5px solid var(--ink); border-radius: 99px; padding: 5px 10px; cursor: pointer; }
+.bk-phrases button:disabled { opacity: .4; cursor: default; }
 .bk-slot { background: transparent; border: none; border-radius: 4px 4px 0 0; display: flex; align-items: flex-end; justify-content: center; cursor: default; overflow: hidden; }
 .bk-slot canvas { display: block; max-width: 100%; max-height: 100%; mix-blend-mode: multiply; }
 .bk-slot.on { background: #ffe27a; cursor: pointer; }
@@ -1059,4 +1076,11 @@ a.btn { text-decoration: none; }
   .bk-bar { gap: 6px; }
   .bk-views { display: none; }
   .bk-solve { padding: 4px 6px 4px 10px; }
+}
+
+/* 휴대폰: 책의 글 칸은 작아서, 쓰는 동안만 넓게 펼친다 */
+@media (max-width: 760px) {
+  .bk .bk-spots .bk-write { font-size: 9px !important; }
+  .bk .bk-spots .bk-write:focus:not([readonly]) { font-size: 16px !important; min-height: 64px; z-index: 6; box-shadow: 0 6px 18px rgba(28, 27, 58, .25); }
+  .bk .bk-spots .bk-write.essay:focus { left: 13% !important; width: 76% !important; top: auto !important; bottom: var(--bottom); height: 45% !important; }
 }

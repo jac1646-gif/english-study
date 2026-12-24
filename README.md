@@ -38,7 +38,7 @@ npm run build   # dist/index.html 한 파일로 빌드
 - 미니 모의고사(`#/mini`): `src/data/miniTests.ts`. 영역마다 3문제, 화면은 실전 모의고사의 `Runner`를 같이 쓴다.
 - 유형별 공략(`#/guide`): `src/data/guide.ts`
 - 내 책(`#/book`): 가지고 있는 교재 PDF·음성을 그 브라우저에 저장해 여는 화면. `src/book/`(별도 IndexedDB `english-study-book`, 드라이브 연결 시 필기는 `backup.ts`, 파일은 `bookDrive.ts`로 내 드라이브 앱 폴더에 백업), 쪽·문제 번호 안내표 `src/data/bookIndex.ts`(책 내용은 없음)
-  - 책 위에서 풀기: 보기·빈칸·단어 카드 자리 좌표 `src/data/bookSpots.ts`, 쪽 위 단추 `SpotLayer.tsx`, 답안지 상태와 채점 `useSheet.ts`(정답은 해설 쪽을 AI가 읽어 `keys` 표에 저장해 두고 다시 씀)
+  - 책 위에서 풀기: 보기·빈칸·단어 카드·글 칸 자리 좌표 `src/data/bookSpots.ts`, 쪽 위 단추 `SpotLayer.tsx`, 답안지 상태와 채점 `useSheet.ts`(정답은 해설 쪽을 AI가 읽어 `keys` 표에 저장해 두고 다시 씀. 해석·메모는 AI가 뜻을 보고 채점, 이메일·토론 글은 첨삭)
 - 응답·문장·상황별 따라 말하기·토론·시험 표현: `src/data/toefl2026.ts` (`seedToefl2026IfNeeded`)
 - 지문 문제의 오답은 `quizKey`(지문 id + 질문 번호)로 저장하고, 복습 때 지문이나 소리와 함께 그 문제만 다시 낸다(`src/lib/quiz.ts`).
   이미 배포한 지문의 id와 질문 순서는 바꾸지 않는다.

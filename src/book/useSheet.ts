@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { gradeSheet, readKey } from '../ai/bookTasks'
-import type { BookUnit } from '../data/bookIndex'
+import { correctWriting, type WritingFeedback } from '../ai/tasks'
+import { unitHint, type BookUnit } from '../data/bookIndex'
 import { SPOT_HINTS } from '../data/bookSpots'
 import { db } from '../db/db'
 import { bookDb, type KeyItem, type Sheet } from './bookDb'
@@ -13,6 +14,8 @@ interface Status {
   busy?: boolean
   msg?: string
   err?: string
+  /** 글쓰기 첨삭 결과 */
+  fb?: WritingFeedback
 }
 
 /** 답안지 한 장의 상태와 채점. 책 위에서 누르는 답과 옆 칸 답안지가 같은 것을 쓴다 */
@@ -33,9 +36,12 @@ export interface SheetApi {
   busy: boolean
   msg?: string
   err?: string
+  fb?: WritingFeedback
   choice: (q: number) => boolean
   answer: (q: number, v: string) => void
   gradeAi: () => Promise<void>
+  /** 이메일·토론 글 첨삭 */
+  checkEssay: () => Promise<void>
   /** 직접 적은 정답으로 채점. 성공하면 true */
   gradeByKey: (line: string, target: number[], choice: boolean) => Promise<boolean>
   /** 맞음·틀림을 직접 정한다 */
@@ -100,8 +106,16 @@ export function useSheet(doc: PDFDocumentProxy, page: number, unit: BookUnit | n
     const bad = list.filter((q) => !results[q].ok)
     for (const q of bad) await saveBookMistake(at, q, label, choice(q), keys[q])
     onGraded(list.length - bad.length, list.length)
-    return `${list.length}문제 중 ${list.length - bad.length}개 맞았어요.${bad.length ? ` 틀린 ${bad.length}개는 오답 노트에 담았고 내일 복습에 나와요.` : ' 👏'}`
+    return `${list.length}문제 중 ${list.length - bad.length}개 ${unit?.open ? '좋아요' : '맞았어요'}.${bad.length && !unit?.open ? ` 틀린 ${bad.length}개는 오답 노트에 담았고 내일 복습에 나와요.` : ' 👏'}`
   }
+
+  /** AI에게 보낼 문제 쪽과 해설 쪽. 해설이 같은 쪽에 있으면 한 번만 보낸다 */
+  async function unitImages(u: BookUnit) {
+    const pages = pageRange(u.from, u.to)
+    const ans = pageRange(...u.ans).filter((p) => !pages.includes(p))
+    return { images: await pageImages(doc, [...pages, ...ans]), answers: ans.length }
+  }
+  const hintOf = (u: BookUnit) => [unitHint(u), SPOT_HINTS[u.id]].filter(Boolean).join('\n')
 
   /** 이 단원 정답표. 한 번 읽은 정답은 저장해 두고 다시 쓴다 */
   async function unitKey(u: BookUnit, need: number[]): Promise<Record<number, KeyItem>> {
@@ -111,10 +125,10 @@ export function useSheet(doc: PDFDocumentProxy, page: number, unit: BookUnit | n
       .filter((q) => !have[q])
       .map((q) => {
         const spot = orderSpot(u.from, u.to, q)
-        return spot ? { q, kind: 'order' as const, chips: spot[2].length } : { q, kind: choice(q) ? ('choice' as const) : ('blank' as const) }
+        return spot ? { q, kind: 'order' as const, chips: spot[2].length } : { q, kind: !choice(q) ? ('blank' as const) : u.opts?.length === 2 ? ('pair' as const) : ('choice' as const) }
       })
-    const ans = pageRange(...u.ans)
-    const got = await readKey(await pageImages(doc, [...pageRange(u.from, u.to), ...ans]), ans.length, ask, SPOT_HINTS[u.id])
+    const { images, answers } = await unitImages(u)
+    const got = await readKey(images, answers, ask, hintOf(u))
     for (const q of Object.keys(got).map(Number)) {
       const spot = orderSpot(u.from, u.to, q)
       if (spot && !usableOrder(got[q], spot)) delete got[q]
@@ -131,14 +145,18 @@ export function useSheet(doc: PDFDocumentProxy, page: number, unit: BookUnit | n
       const todo = filled.filter((q) => !sheet!.results[q])
       const results: Results = {}
       let keys: Record<number, KeyItem> = {}
-      if (unit) {
+      const mine = Object.fromEntries(todo.map((q) => [q, sheet!.answers[q]]))
+      if (unit?.free) {
+        // 해석이나 메모는 글자로 견줄 수 없어서 AI가 뜻을 보고 판단한다
+        const { images, answers } = await unitImages(unit)
+        for (const x of await gradeSheet(images, answers, mine, hintOf(unit))) results[x.q] = { ok: x.ok, answer: x.answer, why: x.why }
+      } else if (unit) {
         keys = await unitKey(unit, todo)
         for (const q of todo) {
           const k = keys[q]
           if (k) results[q] = { ok: checkAnswer(sheet!.answers[q], k), answer: k.answer, why: k.why }
         }
       } else {
-        const mine = Object.fromEntries(todo.map((q) => [q, sheet!.answers[q]]))
         for (const x of await gradeSheet(await pageImages(doc, pageRange(sheet!.from, sheet!.to)), 0, mine)) {
           // 객관식은 글자를 직접 비교해서 AI가 채점을 헷갈릴 일을 없앤다
           const letter = x.answer.toUpperCase().match(/[A-D]/)?.[0]
@@ -156,8 +174,26 @@ export function useSheet(doc: PDFDocumentProxy, page: number, unit: BookUnit | n
     }
   }
 
+  async function checkEssay() {
+    if (now.busy || !sheet) return
+    say({ busy: true, fb: now.fb })
+    try {
+      const images = await pageImages(doc, pageRange(sheet.from, sheet.to))
+      const seen = '함께 보낸 책 쪽 그림의 영어 문제 상자에 적혀 있음'
+      const fb = await correctWriting(
+        sheet.answers[sheet.q[0]] ?? '',
+        label.includes('이메일') ? { kind: 'email', situation: seen, points: [seen] } : { kind: 'discussion', question: seen, posts: [seen] },
+        images,
+      )
+      say({ fb })
+      onGraded(0, 0)
+    } catch (e) {
+      say({ err: (e as Error).message, fb: now.fb })
+    }
+  }
+
   async function gradeByKey(line: string, target: number[], isAbcd: boolean) {
-    const keys = splitKey(line, isAbcd)
+    const keys = splitKey(line, isAbcd, unit)
     if (keys.length !== target.length) {
       say({ err: `정답을 ${target.length}개 적어 주세요. 지금은 ${keys.length}개예요.` })
       return false
@@ -207,11 +243,13 @@ export function useSheet(doc: PDFDocumentProxy, page: number, unit: BookUnit | n
     busy: !!now.busy,
     msg: now.msg,
     err: now.err,
+    fb: now.fb,
     choice,
     answer: (q, v) => {
       if (!ref.current?.sheet?.results[q]) void patch((s) => ({ ...s, answers: { ...s.answers, [q]: v } }))
     },
     gradeAi,
+    checkEssay,
     gradeByKey,
     mark,
     reset: () => {

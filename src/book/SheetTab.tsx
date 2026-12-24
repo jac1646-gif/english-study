@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
-import { correctWriting, type WritingFeedback } from '../ai/tasks'
 import { reviewSpeaking, type SpeakReview } from '../ai/bookTasks'
-import type { BookUnit, SheetForm } from '../data/bookIndex'
+import { answersApart, type BookUnit, type SheetForm } from '../data/bookIndex'
 import { startRecording, toWavBase64, warmMic, type Recording } from '../lib/recorder'
 import { useSettings } from '../lib/settings'
 import { FeedbackView } from '../pages/WritingPage'
 import type { Sheet } from './bookDb'
-import { isPicked, orderSpot, pickedChips } from './grade'
+import { answerName, isPicked, optionNames, orderSpot, pickedChips } from './grade'
 import { pageImages, pageRange } from './pdf'
+import { countWords } from './SolveBar'
 import type { SheetApi } from './useSheet'
 
 export interface SheetProps {
@@ -37,7 +37,7 @@ export function SheetTab(props: SheetProps) {
     <div className="bk-tab" key={sheet.key}>
       <div className="bk-mini-row spread">
         <b>
-          {label} {sheet.q[0] === sheet.q[1] ? `${sheet.q[0]}번` : `${sheet.q[0]}~${sheet.q[1]}번`}
+          {label} · {sheet.q[0] === sheet.q[1] ? `${sheet.q[0]}번` : `${sheet.q[0]}~${sheet.q[1]}번`}
         </b>
         {!unit && (
           <button className="link small" onClick={api.remove}>
@@ -90,10 +90,12 @@ function Answers({ unit, api, sheet, goPage }: SheetProps & { sheet: Sheet }) {
   const [key, setKey] = useState('')
   const { qs, filled, done, right, busy, msg, err, answer } = api
   const spotOf = (q: number) => (unit ? orderSpot(unit.from, unit.to, q) : null)
-  const choices = qs.filter(api.choice)
+  const choices = qs.filter((q) => api.choice(q) && !unit?.free)
   // 단어 카드를 눌러 푼 문장은 정답을 글자로 견줄 수 없어서 맞음·틀림을 직접 누른다
   const picked = qs.filter((q) => isPicked(sheet.answers[q]))
-  const texts = qs.filter((q) => !api.choice(q) && !picked.includes(q))
+  const byHand = (q: number) => !!unit?.free || picked.includes(q)
+  const texts = qs.filter((q) => !api.choice(q) && !byHand(q))
+  const names = optionNames(unit)
   const byKey = async (target: number[], choice: boolean) => {
     if (await api.gradeByKey(key, target, choice)) setKey('')
   }
@@ -110,15 +112,15 @@ function Answers({ unit, api, sheet, goPage }: SheetProps & { sheet: Sheet }) {
               <span className="bk-qn">{q}</span>
               {choice ? (
                 <div className="bk-abcd">
-                  {['A', 'B', 'C', 'D'].map((c) => (
+                  {names.map((_, i) => String.fromCharCode(65 + i)).map((c, i) => (
                     <button
                       key={c}
                       className={`${sheet.answers[q] === c ? 'on' : ''} ${r && r.answer === c ? 'right' : ''}`}
                       disabled={!!r}
                       onClick={() => answer(q, sheet.answers[q] === c ? '' : c)}
-                      aria-label={`${q}번 ${c}`}
+                      aria-label={`${q}번 ${names[i]}`}
                     >
-                      {c}
+                      {names[i]}
                     </button>
                   ))}
                 </div>
@@ -137,7 +139,7 @@ function Answers({ unit, api, sheet, goPage }: SheetProps & { sheet: Sheet }) {
                   readOnly={!!r}
                   onChange={(e) => answer(q, e.target.value)}
                   aria-label={`${q}번 답`}
-                  placeholder={unit?.textQ || unit?.id.startsWith('r1') ? '빠진 글자' : '답'}
+                  placeholder={(unit?.textQ && !unit.free) || unit?.id.startsWith('r1') ? '빠진 글자' : '답'}
                   autoCapitalize="off"
                   spellCheck={false}
                 />
@@ -147,7 +149,7 @@ function Answers({ unit, api, sheet, goPage }: SheetProps & { sheet: Sheet }) {
                   {r.ok ? '⭕' : '❌'}
                 </button>
               )}
-              {!r && manual && spot && (
+              {!r && manual && byHand(q) && !!sheet.answers[q]?.trim() && (
                 <span className="bk-mini-row">
                   <button className="btn ghost small-btn" onClick={() => api.mark(q, true)}>맞음</button>
                   <button className="btn ghost small-btn" onClick={() => api.mark(q, false)}>틀림</button>
@@ -155,7 +157,7 @@ function Answers({ unit, api, sheet, goPage }: SheetProps & { sheet: Sheet }) {
               )}
               {r && (!r.ok || r.why) && (
                 <div className="bk-why small">
-                  {!r.ok && r.answer && <b>정답 {r.answer} · </b>}
+                  {!r.ok && r.answer && <b>{unit?.open ? '예시' : '정답'} {answerName(r.answer, choice, unit)} · </b>}
                   {r.why}
                 </div>
               )}
@@ -189,13 +191,13 @@ function Answers({ unit, api, sheet, goPage }: SheetProps & { sheet: Sheet }) {
           {!geminiKey && <p className="muted small">AI 채점은 설정에 Gemini 키를 넣으면 쓸 수 있어요. 직접 채점은 키 없이도 돼요.</p>}
           {manual && (
             <div className="bk-note-box">
-              {unit && (
+              {unit && answersApart(unit) && (
                 <button className="btn ghost small-btn" onClick={() => goPage(unit.ans[0])}>
                   정답 쪽 펴기
                 </button>
               )}
-              <p className="small">정답 쪽을 보고 정답을 차례대로 적어 주세요. 객관식은 BCAD처럼 붙여 써도 되고, 글자 답은 쉼표로 나눠요.{picked.length > 0 && ' 단어를 눌러 만든 문장은 위에서 맞음·틀림을 눌러 주세요.'}</p>
-              <textarea rows={2} value={key} onChange={(e) => setKey(e.target.value)} placeholder={choices.length ? `예: ${'BCADBACD'.slice(0, Math.min(8, choices.length))}` : '예: cting, th, ence'} />
+              <p className="small">정답 쪽을 보고 정답을 차례대로 적어 주세요. 객관식은 BCAD처럼 붙여 써도 되고, 글자 답은 쉼표로 나눠요.{(picked.length > 0 || unit?.free) && ' 글이나 눌러서 만든 문장은 위에서 맞음·틀림을 눌러 주세요.'}</p>
+              <textarea rows={2} value={key} onChange={(e) => setKey(e.target.value)} placeholder={choices.length ? `예: ${unit?.opts ? choices.map((_, i) => names[(i * 2 + 1) % names.length]).join('') : 'BCADBACD'.slice(0, Math.min(8, choices.length))}` : '예: cting, th, ence'} />
               <div className="bk-mini-row">
                 {choices.length > 0 && (
                   <button className="btn small-btn" onClick={() => byKey(choices, true)}>
@@ -212,7 +214,7 @@ function Answers({ unit, api, sheet, goPage }: SheetProps & { sheet: Sheet }) {
           )}
         </>
       )}
-      {unit && done.length > 0 && (
+      {unit && answersApart(unit) && done.length > 0 && (
         <button className="btn ghost small-btn" onClick={() => goPage(unit.ans[0])}>
           해설 쪽 보기
         </button>
@@ -221,44 +223,17 @@ function Answers({ unit, api, sheet, goPage }: SheetProps & { sheet: Sheet }) {
   )
 }
 
-function Essay({ doc, unit, api, sheet, goPage, onGraded }: SheetProps & { sheet: Sheet }) {
+function Essay({ unit, api, sheet, goPage }: SheetProps & { sheet: Sheet }) {
   const q = sheet.q[0]
-  const [text, setText] = useState(sheet.answers[q] ?? '')
-  const [fb, setFb] = useState<WritingFeedback | null>(null)
-  const [err, setErr] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const email = !!unit?.label.includes('이메일')
-  const words = text.trim() ? text.trim().split(/\s+/).length : 0
-
-  function type(v: string) {
-    setText(v)
-    void api.patch((s) => ({ ...s, answers: { [q]: v } }))
-  }
-  async function check() {
-    setBusy(true)
-    setErr(null)
-    try {
-      const images = await pageImages(doc, pageRange(sheet.from, sheet.to))
-      const seen = '함께 보낸 책 쪽 그림에 적혀 있음'
-      const r = await correctWriting(
-        text,
-        email ? { kind: 'email', situation: seen, points: [seen] } : { kind: 'discussion', question: seen, posts: [seen] },
-        images,
-      )
-      setFb(r)
-      onGraded(0, 0)
-    } catch (e) {
-      setErr((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
+  const text = sheet.answers[q] ?? ''
+  const { fb, err, busy } = api
+  const words = countWords(text)
   return (
     <>
-      <textarea className="bk-essay" rows={12} value={text} onChange={(e) => type(e.target.value)} placeholder="왼쪽 책의 과제를 보고 여기에 영어로 써 보세요." spellCheck={false} />
+      <textarea className="bk-essay" rows={12} value={text} onChange={(e) => api.answer(q, e.target.value)} placeholder="책의 글 상자나 여기에 영어로 써 보세요. 두 곳은 이어져 있어요." spellCheck={false} />
       <div className="bk-mini-row">
         <span className="muted small">{words}단어</span>
-        <button className="btn" onClick={check} disabled={busy || words < 5}>
+        <button className="btn" onClick={api.checkEssay} disabled={busy || words < 5}>
           {busy ? '첨삭하는 중…' : 'AI 첨삭 받기'}
         </button>
         {unit && (

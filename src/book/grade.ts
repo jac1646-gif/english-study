@@ -9,6 +9,18 @@ export function isChoice(form: SheetForm, q: number, unit?: BookUnit | null): bo
   return !(unit?.textQ && q >= unit.textQ[0] && q <= unit.textQ[1])
 }
 
+const LETTERS = ['A', 'B', 'C', 'D']
+/** 고를 수 있는 답의 화면 이름. 답은 언제나 A, B, C…로 저장한다 */
+export const optionNames = (unit?: BookUnit | null): string[] => unit?.opts ?? LETTERS
+/** 저장한 글자(B)를 화면 이름(뒤)으로 */
+export const answerName = (v: string, choice: boolean, unit?: BookUnit | null): string =>
+  (choice && unit?.opts?.[v.charCodeAt(0) - 65]) || v
+/** 화면 이름(뒤)을 저장한 글자(B)로 */
+export function answerLetter(v: string, unit?: BookUnit | null): string {
+  const i = unit?.opts?.indexOf(v) ?? -1
+  return i < 0 ? v : String.fromCharCode(65 + i)
+}
+
 const norm = (s: string) => s.trim().toLowerCase().replace(/[’‘]/g, "'").replace(/[.!?,]+$/g, '').replace(/\s+/g, ' ')
 export const sameBookAnswer = (mine: string, right: string) => norm(mine) !== '' && norm(mine) === norm(right)
 
@@ -75,7 +87,15 @@ export function answerText(v: string | undefined, k?: KeyItem): string {
 }
 
 /** 한 줄로 적은 정답을 문제별로 나눈다. 객관식은 붙여 써도 되고(BCAD), 글자 답은 쉼표로 나눈다 */
-export function splitKey(line: string, choice: boolean): string[] {
+export function splitKey(line: string, choice: boolean, unit?: BookUnit | null): string[] {
+  if (choice && unit?.opts) {
+    // 앞뒤뒤, ①③②, 132, ABB 모두 읽는다
+    const names = unit.opts
+    return [...line.toUpperCase()].flatMap((c) => {
+      const i = names.includes(c) ? names.indexOf(c) : /[1-9]/.test(c) ? +c - 1 : c.charCodeAt(0) - 65
+      return names[i] ? [String.fromCharCode(65 + i)] : []
+    })
+  }
   if (choice) return (line.toUpperCase().match(/[A-D]/g) ?? [])
   return line.split(/[,\n]/).map((s) => s.trim()).filter(Boolean)
 }
@@ -101,14 +121,16 @@ export function parseBookKey(k?: string): BookRef | null {
 /** 틀린 문제를 오답 노트에 담는다. 책 내용은 넣지 않고 쪽과 번호만 남긴다 */
 export async function saveBookMistake(s: Sheet, q: number, label: string, choice: boolean, key?: KeyItem): Promise<void> {
   const r = s.results[q]
+  const unit = BOOK_UNITS.find((u) => u.id === s.key)
+  if (unit?.open) return
   await recordMistake({
     kind: 'book',
     refId: s.from * 1000 + q,
     quizKey: bookQuizKey(s, q, choice),
     prompt: `${label} ${q}번`,
-    answer: r.answer,
-    userAnswer: answerText(s.answers[q], key),
+    answer: answerName(r.answer, choice, unit),
+    userAnswer: answerName(answerText(s.answers[q], key), choice, unit),
     note: r.why || undefined,
-    category: label.replace(/^모의 \d회 /, '').replace(/ (연습|모듈 \d)$/, ''),
+    category: label.replace(/^모의 \d회 /, '').replace(/ (연습|예제|QUIZ \d|모듈 \d)$/, ''),
   })
 }
