@@ -21,6 +21,8 @@ export function useStudyTimer(active = true) {
     }
     const evs = ['keydown', 'mousedown', 'mousemove', 'touchstart', 'wheel']
     evs.forEach((e) => window.addEventListener(e, bump, { passive: true }))
+    // 음성을 듣고만 있어도 공부하는 중으로 본다
+    window.addEventListener('timeupdate', bump, { capture: true })
     let pending = 0
     const tick = setInterval(() => {
       const visible = document.visibilityState === 'visible'
@@ -36,6 +38,7 @@ export function useStudyTimer(active = true) {
     }, 1000)
     return () => {
       evs.forEach((e) => window.removeEventListener(e, bump))
+      window.removeEventListener('timeupdate', bump, { capture: true })
       clearInterval(tick)
       if (pending > 0) void addStudyTime(pending)
     }

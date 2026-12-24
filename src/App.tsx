@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { BookPage } from './pages/BookPage'
 import { GuidePage } from './pages/GuidePage'
 import { MiniPage } from './pages/MiniPage'
 import { ReadingPage } from './pages/ReadingPage'
@@ -25,6 +26,7 @@ export type Route =
   | 'mock'
   | 'mini'
   | 'guide'
+  | 'book'
   | 'reading'
   | 'ranking'
   | 'learn'
@@ -50,6 +52,7 @@ const NAV: { route: Route; label: string; icon: NavIconName }[] = [
   { route: 'mini', label: '미니 모의고사', icon: 'mini' },
   { route: 'mock', label: '실전 모의고사', icon: 'mock' },
   { route: 'guide', label: '유형별 공략', icon: 'guide' },
+  { route: 'book', label: '내 책', icon: 'book' },
   { route: 'words', label: '단어장', icon: 'words' },
   { route: 'mistakes', label: '오답 노트', icon: 'mistakes' },
   { route: 'records', label: '출석·학습 기록', icon: 'records' },
@@ -145,6 +148,9 @@ export default function App() {
       break
     case 'guide':
       page = <GuidePage key={key} initial={loc.query.get('type') ?? undefined} />
+      break
+    case 'book':
+      page = <BookPage key={key} initialPage={Number(loc.query.get('p')) || undefined} />
       break
     case 'mock':
       page = <MockPage key={key} />

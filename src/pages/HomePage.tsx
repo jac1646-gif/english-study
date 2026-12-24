@@ -241,6 +241,11 @@ export function HomePage() {
             <b>유형별 공략</b>
             <span className="muted small">12가지 유형 푸는 법</span>
           </a>
+          <a href="#/book">
+            <NavIcon name="book" />
+            <b>내 책</b>
+            <span className="muted small">내 교재로 풀고 채점하기</span>
+          </a>
         </div>
       </Reveal>
 

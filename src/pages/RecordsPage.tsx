@@ -24,6 +24,7 @@ const ACT_LABEL: Record<Activity, string> = {
   mock: '🏁 모의고사',
   reading: '📖 리딩',
   talk: '📻 대화·공지·강연',
+  book: '📘 내 책',
 }
 
 export function RecordsPage() {

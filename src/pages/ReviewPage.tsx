@@ -6,6 +6,7 @@ import { RecallCard } from '../components/RecallCard'
 import { RepeatCard } from '../components/RepeatCard'
 import { prefetchSteps } from '../lib/recallSteps'
 import { DictationCard, ResponseCard } from '../components/ListeningCards'
+import { BookReviewCard } from '../book/BookReviewCard'
 import { go } from '../App'
 import { QuizPanel, type QuizResult } from '../components/QuizPanel'
 import { findQuiz, questionsOf, type QuizSet } from '../lib/quiz'
@@ -27,6 +28,7 @@ const KIND_LABEL: Record<MistakeKind, string> = {
   writing: '작문',
   reading: '리딩',
   talk: '긴 듣기',
+  book: '내 책',
 }
 
 type Item = { m: Mistake; q?: Question; li?: ListenItem; si?: SentenceItem; quiz?: { item: QuizSet; part: number | 'w' } }
@@ -67,7 +69,7 @@ function ReviewSession() {
         } else if (m.kind === 'sentence' && m.refId != null) {
           const si = await db.sentences.get(m.refId)
           out.push(si ? { m, si } : { m })
-        } else if (m.quizKey) {
+        } else if (m.quizKey && m.kind !== 'book') {
           out.push({ m, quiz: findQuiz(m.quizKey) ?? undefined })
         } else {
           out.push({ m })
@@ -195,7 +197,10 @@ function ReviewSession() {
       <div className="bar thin">
         <div style={{ width: `${((idx - setStart) / setSize) * 100}%` }} />
       </div>
-      {it.q ? (
+      {it.m.kind === 'book' ? (
+        // 내 책: 그 쪽을 다시 펴서 같은 문제를 푼다
+        <BookReviewCard key={it.m.id} m={it.m} head={`${idx - setStart + 1} / ${setSize}`} onDone={onAnswer} onSkip={skip} />
+      ) : it.q ? (
         <QuestionCard q={it.q} onDone={onAnswer} onSkip={skip} index={idx - setStart} total={setSize} />
       ) : it.quiz ? (
         // 리딩·긴 듣기: 지문이나 소리를 다시 주고 틀린 문제만 다시 푼다

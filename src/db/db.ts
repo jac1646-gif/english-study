@@ -33,7 +33,7 @@ export interface Word {
 }
 
 /** 오답 종류. 이후 단계 기능도 같은 테이블을 사용한다. */
-export type MistakeKind = 'word' | 'dictation' | 'response' | 'sentence' | 'repeat' | 'conversation' | 'writing' | 'reading' | 'talk'
+export type MistakeKind = 'word' | 'dictation' | 'response' | 'sentence' | 'repeat' | 'conversation' | 'writing' | 'reading' | 'talk' | 'book'
 
 /** 단어 오답의 테스트 유형 */
 export type TestType = 'en2ko' | 'ko2en' | 'listen' | 'blank' | 'synonym'
@@ -44,7 +44,7 @@ export interface Mistake {
   /** 단어 오답이면 word id. 다른 종류는 해당 기록 id */
   refId?: number
   testType?: TestType
-  /** 리딩·긴 듣기 오답이 가리키는 문제 (lib/quiz.ts의 quizKey) */
+  /** 리딩·긴 듣기 오답이 가리키는 문제 (lib/quiz.ts의 quizKey). 내 책은 book:단원:번호 */
   quizKey?: string
   /** 문제 (단어, 문장, 내가 쓴 틀린 문장 등) */
   prompt: string
@@ -83,6 +83,7 @@ export type Activity =
   | 'mock'
   | 'reading'
   | 'talk'
+  | 'book'
 
 export interface Session {
   id?: number
