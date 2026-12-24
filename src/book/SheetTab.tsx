@@ -1,21 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { correctWriting, type WritingFeedback } from '../ai/tasks'
-import { gradeSheet, reviewSpeaking, type SpeakReview } from '../ai/bookTasks'
+import { reviewSpeaking, type SpeakReview } from '../ai/bookTasks'
 import type { BookUnit, SheetForm } from '../data/bookIndex'
-import { db } from '../db/db'
 import { startRecording, toWavBase64, warmMic, type Recording } from '../lib/recorder'
 import { useSettings } from '../lib/settings'
 import { FeedbackView } from '../pages/WritingPage'
-import { bookDb, type Sheet } from './bookDb'
-import { isChoice, sameBookAnswer, saveBookMistake, splitKey } from './grade'
+import type { Sheet } from './bookDb'
+import { isPicked, orderSpot, pickedChips } from './grade'
 import { pageImages, pageRange } from './pdf'
+import type { SheetApi } from './useSheet'
 
 export interface SheetProps {
   doc: PDFDocumentProxy
   page: number
   unit: BookUnit | null
+  api: SheetApi
   /** 정답 쪽으로 가기 */
   goPage: (p: number) => void
   onGraded: (correct: number, total: number) => void
@@ -28,21 +28,11 @@ const FORMS: { form: SheetForm; label: string }[] = [
   { form: 'speak', label: '말하기' },
 ]
 
-const qList = (s: Sheet) => pageRange(s.q[0], s.q[1])
-
-/** 답안지: 책 문제 번호에 맞춰 답을 적고 채점한다 */
+/** 답안지: 책 문제 번호에 맞춰 답을 적고 채점한다. 책 위에서 누른 답과 같은 것을 보여 준다 */
 export function SheetTab(props: SheetProps) {
-  const { page, unit } = props
-  const own = useLiveQuery(
-    async () => (await bookDb.sheets.get(unit ? unit.id : `p${page}`)) ?? null,
-    [unit?.id, unit ? 0 : page],
-  )
-  if (own === undefined) return null
-  if (!unit && !own) return <NewSheet page={page} />
-  const sheet: Sheet = own ?? {
-    key: unit!.id, from: unit!.from, to: unit!.to, q: unit!.q, form: unit!.form, answers: {}, results: {},
-  }
-  const label = unit?.label ?? `책 ${page}쪽 문제`
+  const { page, unit, api } = props
+  const { sheet, label } = api
+  if (!sheet) return <NewSheet page={page} create={api.create} />
   return (
     <div className="bk-tab" key={sheet.key}>
       <div className="bk-mini-row spread">
@@ -50,24 +40,24 @@ export function SheetTab(props: SheetProps) {
           {label} {sheet.q[0] === sheet.q[1] ? `${sheet.q[0]}번` : `${sheet.q[0]}~${sheet.q[1]}번`}
         </b>
         {!unit && (
-          <button className="link small" onClick={() => bookDb.sheets.delete(sheet.key)}>
+          <button className="link small" onClick={api.remove}>
             답안지 지우기
           </button>
         )}
       </div>
       {sheet.form === 'essay' ? (
-        <Essay {...props} sheet={sheet} label={label} />
+        <Essay {...props} sheet={sheet} />
       ) : sheet.form === 'speak' ? (
         <Speak {...props} sheet={sheet} />
       ) : (
-        <Answers {...props} sheet={sheet} label={label} />
+        <Answers {...props} sheet={sheet} />
       )}
     </div>
   )
 }
 
 /** 책 안내표에 없는 쪽: 번호를 직접 정한다 */
-function NewSheet({ page }: { page: number }) {
+function NewSheet({ page, create }: { page: number; create: SheetApi['create'] }) {
   const [a, setA] = useState('1')
   const [b, setB] = useState('5')
   const [form, setForm] = useState<SheetForm>('choice')
@@ -75,7 +65,7 @@ function NewSheet({ page }: { page: number }) {
   const to = Math.min(from + 59, Math.max(from, Math.floor(+b) || from))
   return (
     <div className="bk-tab">
-      <p className="muted small">이 쪽 문제를 풀려면 번호와 답 적는 방식을 정해 주세요.</p>
+      <p className="muted small">{page}쪽 문제를 풀려면 번호와 답 적는 방식을 정해 주세요.</p>
       <div className="bk-mini-row">
         <input className="bk-num" inputMode="numeric" value={a} onChange={(e) => setA(e.target.value)} aria-label="시작 번호" />번부터
         <input className="bk-num" inputMode="numeric" value={b} onChange={(e) => setB(e.target.value)} aria-label="끝 번호" />번까지
@@ -87,112 +77,34 @@ function NewSheet({ page }: { page: number }) {
           </button>
         ))}
       </div>
-      <button className="btn" onClick={() => bookDb.sheets.put({ key: `p${page}`, from: page, to: page, q: [from, to], form, answers: {}, results: {} })}>
+      <button className="btn" onClick={() => create({ q: [from, to], form })}>
         답안지 만들기
       </button>
     </div>
   )
 }
 
-function Answers({ doc, unit, sheet, label, goPage, onGraded }: SheetProps & { sheet: Sheet; label: string }) {
+function Answers({ unit, api, sheet, goPage }: SheetProps & { sheet: Sheet }) {
   const geminiKey = useSettings()?.geminiKey
-  const [mode, setMode] = useState<'solve' | 'manual'>('solve')
+  const [manual, setManual] = useState(false)
   const [key, setKey] = useState('')
-  const [msg, setMsg] = useState<string | null>(null)
-  const [err, setErr] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  // 빨리 이어서 적어도 앞의 답이 사라지지 않게 최신 값을 들고 있는다
-  const ref = useRef(sheet)
-  const [, redraw] = useState(0)
-  const qs = qList(sheet)
-  const cur = ref.current
-  const filled = qs.filter((q) => cur.answers[q]?.trim())
-  const done = qs.filter((q) => cur.results[q])
-  const right = done.filter((q) => cur.results[q].ok).length
-  const choices = qs.filter((q) => isChoice(sheet.form, q, unit))
-  const texts = qs.filter((q) => !isChoice(sheet.form, q, unit))
-
-  function save(patch: Partial<Sheet>) {
-    ref.current = { ...ref.current, ...patch }
-    redraw((n) => n + 1)
-    void bookDb.sheets.put(ref.current)
-  }
-  function answer(q: number, v: string) {
-    if (cur.results[q]) return
-    save({ answers: { ...cur.answers, [q]: v } })
-  }
-  async function finish(results: Sheet['results']) {
-    save({ results: { ...ref.current.results, ...results } })
-    const list = Object.keys(results).map(Number)
-    const bad = list.filter((q) => !results[q].ok)
-    for (const q of bad) await saveBookMistake(ref.current, q, label, isChoice(sheet.form, q, unit))
-    onGraded(list.length - bad.length, list.length)
-    setMsg(
-      `${list.length}문제 중 ${list.length - bad.length}개 맞았어요.${bad.length ? ` 틀린 ${bad.length}개는 오답 노트에 담았고 내일 복습에 나와요.` : ' 👏'}`,
-    )
-  }
-
-  async function gradeAi() {
-    setBusy(true)
-    setErr(null)
-    setMsg(null)
-    try {
-      const todo = Object.fromEntries(filled.filter((q) => !cur.results[q]).map((q) => [q, cur.answers[q]]))
-      const pages = pageRange(sheet.from, sheet.to)
-      const ans = unit ? pageRange(...unit.ans) : []
-      const items = await gradeSheet(await pageImages(doc, [...pages, ...ans]), ans.length, todo)
-      const results: Sheet['results'] = {}
-      for (const x of items) {
-        const choice = isChoice(sheet.form, x.q, unit)
-        // 객관식은 글자를 직접 비교해서 AI가 채점을 헷갈릴 일을 없앤다
-        const letter = x.answer.toUpperCase().match(/[A-D]/)?.[0]
-        if (choice && !letter) continue
-        const ok = choice ? letter === cur.answers[x.q] : x.ok || sameBookAnswer(cur.answers[x.q], x.answer)
-        results[x.q] = { ok, answer: choice ? letter! : x.answer, why: x.why }
-      }
-      if (!Object.keys(results).length) throw new Error('채점 결과를 읽지 못했어요. 다시 눌러 주세요.')
-      await finish(results)
-      const missed = Object.keys(todo).length - Object.keys(results).length
-      if (missed > 0) setErr(`${missed}문제는 채점하지 못했어요. 한 번 더 누르면 그 문제만 다시 채점해요.`)
-    } catch (e) {
-      setErr((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function gradeByKey(target: number[], choice: boolean) {
-    setErr(null)
-    const keys = splitKey(key, choice)
-    if (keys.length !== target.length) return setErr(`정답을 ${target.length}개 적어 주세요. 지금은 ${keys.length}개예요.`)
-    const results: Sheet['results'] = {}
-    target.forEach((q, i) => {
-      const mine = cur.answers[q]?.trim()
-      if (mine && !cur.results[q]) results[q] = { ok: sameBookAnswer(mine, keys[i]), answer: keys[i] }
-    })
-    if (!Object.keys(results).length) return setErr('채점할 답이 없어요. 답을 먼저 적어 주세요.')
-    await finish(results)
-    setKey('')
-  }
-
-  /** 글자 답은 띄어쓰기 하나로 틀릴 수 있어서 결과를 직접 바꿀 수 있다 */
-  async function flip(q: number) {
-    const r = cur.results[q]
-    const next = { ...r, ok: !r.ok }
-    save({ results: { ...cur.results, [q]: next } })
-    if (!next.ok) await saveBookMistake(ref.current, q, label, isChoice(sheet.form, q, unit))
-    else {
-      const m = await db.mistakes.where('[kind+refId]').equals(['book', sheet.from * 1000 + q]).first()
-      if (m?.id != null) await db.mistakes.delete(m.id)
-    }
+  const { qs, filled, done, right, busy, msg, err, answer } = api
+  const spotOf = (q: number) => (unit ? orderSpot(unit.from, unit.to, q) : null)
+  const choices = qs.filter(api.choice)
+  // 단어 카드를 눌러 푼 문장은 정답을 글자로 견줄 수 없어서 맞음·틀림을 직접 누른다
+  const picked = qs.filter((q) => isPicked(sheet.answers[q]))
+  const texts = qs.filter((q) => !api.choice(q) && !picked.includes(q))
+  const byKey = async (target: number[], choice: boolean) => {
+    if (await api.gradeByKey(key, target, choice)) setKey('')
   }
 
   return (
     <>
       <div className="bk-sheet">
         {qs.map((q) => {
-          const r = cur.results[q]
-          const choice = isChoice(sheet.form, q, unit)
+          const r = sheet.results[q]
+          const choice = api.choice(q)
+          const spot = isPicked(sheet.answers[q]) ? spotOf(q) : null
           return (
             <div key={q} className={`bk-q ${r ? (r.ok ? 'ok' : 'no') : ''}`}>
               <span className="bk-qn">{q}</span>
@@ -201,18 +113,27 @@ function Answers({ doc, unit, sheet, label, goPage, onGraded }: SheetProps & { s
                   {['A', 'B', 'C', 'D'].map((c) => (
                     <button
                       key={c}
-                      className={`${cur.answers[q] === c ? 'on' : ''} ${r && r.answer === c ? 'right' : ''}`}
+                      className={`${sheet.answers[q] === c ? 'on' : ''} ${r && r.answer === c ? 'right' : ''}`}
                       disabled={!!r}
-                      onClick={() => answer(q, cur.answers[q] === c ? '' : c)}
+                      onClick={() => answer(q, sheet.answers[q] === c ? '' : c)}
                       aria-label={`${q}번 ${c}`}
                     >
                       {c}
                     </button>
                   ))}
                 </div>
+              ) : spot ? (
+                <span className="small">
+                  단어 {pickedChips(sheet.answers[q], spot[1].length).filter(Boolean).length}/{spot[1].length}개 놓음{' '}
+                  {!r && (
+                    <button className="link small" onClick={() => answer(q, '')}>
+                      지우기
+                    </button>
+                  )}
+                </span>
               ) : (
                 <input
-                  value={cur.answers[q] ?? ''}
+                  value={sheet.answers[q] ?? ''}
                   readOnly={!!r}
                   onChange={(e) => answer(q, e.target.value)}
                   aria-label={`${q}번 답`}
@@ -222,13 +143,19 @@ function Answers({ doc, unit, sheet, label, goPage, onGraded }: SheetProps & { s
                 />
               )}
               {r && (
-                <button className="bk-ox" title="채점 결과 바꾸기" onClick={() => flip(q)}>
+                <button className="bk-ox" title="채점 결과 바꾸기" onClick={() => api.mark(q, !r.ok)}>
                   {r.ok ? '⭕' : '❌'}
                 </button>
               )}
+              {!r && manual && spot && (
+                <span className="bk-mini-row">
+                  <button className="btn ghost small-btn" onClick={() => api.mark(q, true)}>맞음</button>
+                  <button className="btn ghost small-btn" onClick={() => api.mark(q, false)}>틀림</button>
+                </span>
+              )}
               {r && (!r.ok || r.why) && (
                 <div className="bk-why small">
-                  {!r.ok && <b>정답 {r.answer}. </b>}
+                  {!r.ok && r.answer && <b>정답 {r.answer} · </b>}
                   {r.why}
                 </div>
               )}
@@ -244,7 +171,7 @@ function Answers({ doc, unit, sheet, label, goPage, onGraded }: SheetProps & { s
           <b>
             {right} / {done.length}
           </b>
-          <button className="btn ghost small-btn" onClick={() => (save({ answers: {}, results: {} }), setMsg(null))}>
+          <button className="btn ghost small-btn" onClick={api.reset}>
             처음부터 다시 풀기
           </button>
         </div>
@@ -252,31 +179,31 @@ function Answers({ doc, unit, sheet, label, goPage, onGraded }: SheetProps & { s
       {done.length < qs.length && (
         <>
           <div className="bk-mini-row">
-            <button className="btn" onClick={gradeAi} disabled={busy || !geminiKey || filled.length <= done.length}>
+            <button className="btn" onClick={api.gradeAi} disabled={busy || !geminiKey || filled.length <= done.length}>
               {busy ? '채점하는 중…' : `AI로 채점·해설 (${filled.length - done.length}문제)`}
             </button>
-            <button className="btn ghost" onClick={() => setMode(mode === 'manual' ? 'solve' : 'manual')}>
+            <button className="btn ghost" onClick={() => setManual(!manual)}>
               직접 채점
             </button>
           </div>
           {!geminiKey && <p className="muted small">AI 채점은 설정에 Gemini 키를 넣으면 쓸 수 있어요. 직접 채점은 키 없이도 돼요.</p>}
-          {mode === 'manual' && (
+          {manual && (
             <div className="bk-note-box">
               {unit && (
                 <button className="btn ghost small-btn" onClick={() => goPage(unit.ans[0])}>
                   정답 쪽 펴기
                 </button>
               )}
-              <p className="small">정답 쪽을 보고 정답을 차례대로 적어 주세요. 객관식은 BCAD처럼 붙여 써도 되고, 글자 답은 쉼표로 나눠요.</p>
+              <p className="small">정답 쪽을 보고 정답을 차례대로 적어 주세요. 객관식은 BCAD처럼 붙여 써도 되고, 글자 답은 쉼표로 나눠요.{picked.length > 0 && ' 단어를 눌러 만든 문장은 위에서 맞음·틀림을 눌러 주세요.'}</p>
               <textarea rows={2} value={key} onChange={(e) => setKey(e.target.value)} placeholder={choices.length ? `예: ${'BCADBACD'.slice(0, Math.min(8, choices.length))}` : '예: cting, th, ence'} />
               <div className="bk-mini-row">
                 {choices.length > 0 && (
-                  <button className="btn small-btn" onClick={() => gradeByKey(choices, true)}>
+                  <button className="btn small-btn" onClick={() => byKey(choices, true)}>
                     객관식 {choices[0]}~{choices[choices.length - 1]}번 채점
                   </button>
                 )}
                 {texts.length > 0 && (
-                  <button className="btn small-btn" onClick={() => gradeByKey(texts, false)}>
+                  <button className="btn small-btn" onClick={() => byKey(texts, false)}>
                     글자 답 {texts[0]}~{texts[texts.length - 1]}번 채점
                   </button>
                 )}
@@ -294,7 +221,7 @@ function Answers({ doc, unit, sheet, label, goPage, onGraded }: SheetProps & { s
   )
 }
 
-function Essay({ doc, unit, sheet, goPage, onGraded }: SheetProps & { sheet: Sheet; label: string }) {
+function Essay({ doc, unit, api, sheet, goPage, onGraded }: SheetProps & { sheet: Sheet }) {
   const q = sheet.q[0]
   const [text, setText] = useState(sheet.answers[q] ?? '')
   const [fb, setFb] = useState<WritingFeedback | null>(null)
@@ -305,7 +232,7 @@ function Essay({ doc, unit, sheet, goPage, onGraded }: SheetProps & { sheet: She
 
   function type(v: string) {
     setText(v)
-    void bookDb.sheets.put({ ...sheet, answers: { [q]: v } })
+    void api.patch((s) => ({ ...s, answers: { [q]: v } }))
   }
   async function check() {
     setBusy(true)
@@ -347,7 +274,7 @@ function Essay({ doc, unit, sheet, goPage, onGraded }: SheetProps & { sheet: She
 }
 
 function Speak({ doc, unit, sheet, goPage }: SheetProps & { sheet: Sheet }) {
-  const qs = qList(sheet)
+  const qs = pageRange(sheet.q[0], sheet.q[1])
   const [q, setQ] = useState(qs[0])
   const [phase, setPhase] = useState<'idle' | 'wait' | 'rec'>('idle')
   const [took, setTook] = useState(0)

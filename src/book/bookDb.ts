@@ -53,6 +53,7 @@ export interface Sheet {
   to: number
   q: [number, number]
   form: SheetForm
+  /** 문장 만들기를 책 위에서 풀면 '#3,1,2'처럼 누른 카드 번호를 적는다 (0은 빈자리) */
   answers: Record<number, string>
   results: Record<number, SheetResult>
 }
@@ -63,12 +64,26 @@ export interface ScriptPart {
   lines: { speaker: string; text: string }[]
 }
 
+/** 정답·해설 쪽에서 AI가 읽어 온 정답 하나. 한 번 읽어 두면 다음 채점은 바로 된다 */
+export interface KeyItem {
+  /** 객관식은 A~D, 빈칸은 빠진 글자, 문장 만들기는 완성된 문장 */
+  answer: string
+  /** 빈칸을 채운 단어 전체 */
+  word?: string
+  /** 문장 만들기: 책에 인쇄된 순서대로 단어 카드 */
+  chips?: string[]
+  /** 문장 만들기: 밑줄에 들어갈 카드 번호 (1부터) */
+  order?: number[]
+  why?: string
+}
+
 class BookDB extends Dexie {
   files!: Table<BookFile, string>
   tracks!: Table<Track, number>
   pages!: Table<PageNote, number>
   sheets!: Table<Sheet, string>
   scripts!: Table<{ key: string; parts: ScriptPart[] }, string>
+  keys!: Table<{ key: string; items: Record<number, KeyItem> }, string>
   constructor() {
     super('english-study-book')
     this.version(1).stores({ files: 'key', tracks: '++id, name', pages: 'page, marked', sheets: 'key', scripts: 'key' })
@@ -79,6 +94,7 @@ class BookDB extends Dexie {
         if (p.tracks) p.tracks = p.tracks.map((x) => (typeof x === 'number' ? names.get(x) : x)).filter((x) => x != null)
       })
     })
+    this.version(3).stores({ keys: 'key' })
   }
 }
 
