@@ -13,6 +13,7 @@ export interface NewMistake {
   kind: MistakeKind
   refId?: number
   testType?: TestType
+  quizKey?: string
   prompt: string
   answer: string
   userAnswer?: string

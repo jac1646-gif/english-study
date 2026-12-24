@@ -6,6 +6,8 @@ import { DICTATION, RESPONSES } from '../data/listening'
 import { SENTENCES } from '../data/writing'
 import { DICTATION_1_B, REPEAT_1_B, RESPONSES_1_B, SENTENCES_1_B } from '../data/bank1'
 import { DICTATION_2_B, REPEAT_2_B, RESPONSES_2_B, SENTENCES_2_B } from '../data/bank2'
+import { SCENARIO_TOPIC } from '../lib/listening'
+import { PHRASES_1, PHRASES_2, REPEAT_SCENARIOS, RESPONSES_1_C, RESPONSES_2_C, SENTENCES_1_C, SENTENCES_2_C } from '../data/toefl2026'
 import type { DictationSeed, ResponseSeed } from '../data/listening'
 import type { SentenceSeed } from '../data/writing'
 import { addNewListening, addNewSentences, mergeDuplicateItems } from '../lib/dedupe'
@@ -244,6 +246,24 @@ export async function seedExtraContentIfNeeded(): Promise<void> {
   })
 }
 
+const newRow = { source: 'core' as const, seen: 0, correct: 0 }
+const lineRows = (type: 'dictation' | 'repeat', list: DictationSeed[], level: 1 | 2, now: number): ListenItem[] =>
+  list.map((d, i) => ({ ...newRow, type, text: d.text, ko: d.ko, topic: d.topic, level, createdAt: now + i }))
+const responseRows = (list: ResponseSeed[], level: 1 | 2, now: number): ListenItem[] =>
+  list.map((r, i) => ({
+    ...newRow,
+    type: 'response' as const,
+    text: r.prompt,
+    ko: r.ko,
+    answer: r.answer,
+    distractors: [...r.wrong],
+    why: r.why,
+    level,
+    createdAt: now + i,
+  }))
+const sentenceRows = (list: SentenceSeed[], level: 1 | 2, now: number): SentenceItem[] =>
+  list.map((x, i) => ({ ...x, ...newRow, level, createdAt: now + i }))
+
 const BANK_VERSION = 1
 
 /**
@@ -254,35 +274,64 @@ export async function seedBankIfNeeded(): Promise<void> {
   const v = ((await db.settings.get('bankSeed'))?.value as number | undefined) ?? 0
   if (v >= BANK_VERSION) return
   const now = Date.now()
-  const base = { source: 'core' as const, seen: 0, correct: 0 }
-  const lines = (type: 'dictation' | 'repeat', list: DictationSeed[], level: 1 | 2): ListenItem[] =>
-    list.map((d, i) => ({ ...base, type, text: d.text, ko: d.ko, topic: d.topic, level, createdAt: now + i }))
-  const responses = (list: ResponseSeed[], level: 1 | 2): ListenItem[] =>
-    list.map((r, i) => ({
-      ...base,
-      type: 'response' as const,
-      text: r.prompt,
-      ko: r.ko,
-      answer: r.answer,
-      distractors: [...r.wrong],
-      why: r.why,
-      level,
-      createdAt: now + i,
-    }))
-  const sentences = (list: SentenceSeed[], level: 1 | 2): SentenceItem[] =>
-    list.map((x, i) => ({ ...x, ...base, level, createdAt: now + i }))
-
   await mergeDuplicateItems()
   await addNewListening([
-    ...lines('dictation', DICTATION_1_B, 1),
-    ...lines('repeat', REPEAT_1_B, 1),
-    ...responses(RESPONSES_1_B, 1),
-    ...lines('dictation', DICTATION_2_B, 2),
-    ...lines('repeat', REPEAT_2_B, 2),
-    ...responses(RESPONSES_2_B, 2),
+    ...lineRows('dictation', DICTATION_1_B, 1, now),
+    ...lineRows('repeat', REPEAT_1_B, 1, now),
+    ...responseRows(RESPONSES_1_B, 1, now),
+    ...lineRows('dictation', DICTATION_2_B, 2, now),
+    ...lineRows('repeat', REPEAT_2_B, 2, now),
+    ...responseRows(RESPONSES_2_B, 2, now),
   ])
-  await addNewSentences([...sentences(SENTENCES_1_B, 1), ...sentences(SENTENCES_2_B, 2)])
+  await addNewSentences([...sentenceRows(SENTENCES_1_B, 1, now), ...sentenceRows(SENTENCES_2_B, 2, now)])
   await db.settings.put({ key: 'bankSeed', value: BANK_VERSION })
+}
+
+const TOEFL2026_VERSION = 1
+
+/**
+ * 2026년 개정 토플 대비 추가분: 돌려 말하는 응답, 간접 의문문·관계사절 문장 만들기,
+ * 상황별 따라 말하기, 시험 표현(연어·관용 표현).
+ */
+export async function seedToefl2026IfNeeded(): Promise<void> {
+  const v = ((await db.settings.get('toefl2026Seed'))?.value as number | undefined) ?? 0
+  if (v >= TOEFL2026_VERSION) return
+  const now = Date.now()
+  await addNewListening([
+    ...responseRows(RESPONSES_1_C, 1, now),
+    ...responseRows(RESPONSES_2_C, 2, now),
+    ...REPEAT_SCENARIOS.flatMap((s, i) =>
+      s.lines.map(
+        (l, k): ListenItem => ({ ...newRow, type: 'repeat', text: l.en, ko: l.ko, topic: SCENARIO_TOPIC + s.title, level: k < 4 ? 1 : 2, createdAt: now + i * 10 + k }),
+      ),
+    ),
+  ])
+  await addNewSentences([...sentenceRows(SENTENCES_1_C, 1, now), ...sentenceRows(SENTENCES_2_C, 2, now)])
+  await addPhrases(1, PHRASES_1)
+  await addPhrases(2, PHRASES_2)
+  await db.settings.put({ key: 'toefl2026Seed', value: TOEFL2026_VERSION })
+}
+
+/** 시험 표현을 아직 안 배운 단어 사이에 4개 중 1개꼴로 끼워 넣어, 맨 뒤로 밀리지 않게 한다 */
+async function addPhrases(stage: 1 | 2, list: typeof PHRASES_1): Promise<void> {
+  await db.transaction('rw', db.words, async () => {
+    const all = await db.words.toArray()
+    const have = new Set(all.map((w) => w.word.toLowerCase()))
+    const waiting = all.filter((w) => w.status === 'new' && w.stage === stage).sort((a, b) => a.createdAt - b.createdAt)
+    const now = Date.now()
+    const rows = list
+      .filter((p) => !have.has(p.word.toLowerCase()))
+      .map((p, i) => ({
+        ...p,
+        stage,
+        source: 'core' as const,
+        status: 'new' as const,
+        correct: 0,
+        wrong: 0,
+        createdAt: waiting[i * 3 + 2] ? waiting[i * 3 + 2].createdAt + 0.5 : now + i,
+      }))
+    await db.words.bulkAdd(rows)
+  })
 }
 
 /** 졸업 기준이 3연속 → 2연속으로 바뀜: 이미 2번 연속 맞힌 오답은 바로 졸업 처리 (한 번만) */

@@ -7,6 +7,7 @@ import { setSetting, useSettings } from '../lib/settings'
 import { dueMistakes } from '../lib/srs'
 import { graduationStatus, routineFor, STAGE_NAME } from '../lib/stage'
 import { wordsIntroducedToday } from '../lib/words'
+import { NavIcon } from '../components/NavIcon'
 import { Reveal } from '../components/Reveal'
 import { useEffect } from 'react'
 import { computeScores } from '../lib/score'
@@ -215,6 +216,32 @@ export function HomePage() {
           복습을 먼저 하고 새 학습을 하는 순서예요. 3~5번은 새 토플 유형(리스닝 · 스피킹 · 라이팅)
           연습이에요. AI 첨삭·인터뷰 평가는 설정에 Gemini 키가 있어야 해요.
         </p>
+      </Reveal>
+
+      <Reveal as="section" range={0.35} className="card window orange">
+        <h2>2026 새 토플 더 연습하기</h2>
+        <div className="extra-grid">
+          <a href="#/mini">
+            <NavIcon name="mini" />
+            <b>미니 모의고사</b>
+            <span className="muted small">네 영역 3문제씩, 약 30분</span>
+          </a>
+          <a href="#/reading">
+            <NavIcon name="reading" />
+            <b>리딩</b>
+            <span className="muted small">단어 완성 · 실용문 · 학술 지문</span>
+          </a>
+          <a href="#/listening?tab=talk">
+            <NavIcon name="listening" />
+            <b>긴 듣기</b>
+            <span className="muted small">대화 · 공지 · 강연</span>
+          </a>
+          <a href="#/guide">
+            <NavIcon name="guide" />
+            <b>유형별 공략</b>
+            <span className="muted small">12가지 유형 푸는 법</span>
+          </a>
+        </div>
       </Reveal>
 
       {grad && grad.length > 0 && (

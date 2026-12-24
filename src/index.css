@@ -733,6 +733,44 @@ tr.selected td { background: #fff6cf; }
 .mock-summary { list-style: none; padding: 0; display: grid; gap: 6px; font-size: 17px; }
 .mock-past summary { cursor: pointer; font-weight: 800; }
 
+/* ───── 리딩·긴 듣기 문제 카드 ───── */
+.quiz-panel { scroll-margin-top: 16px; }
+.quiz-score { margin: 12px 0 14px; }
+a.btn { text-decoration: none; }
+.quiz-script { margin: 12px 0; }
+.quiz-script summary, .frame-help summary { cursor: pointer; font-weight: 800; }
+.quiz-vocab { margin-top: 14px; display: grid; gap: 8px; }
+.quiz-panel .mock-right .mock-review { margin-top: 0; }
+.frame-help { margin: 10px 0; }
+.frame-help ol, .frame-help ul { margin: 8px 0; padding-left: 22px; display: grid; gap: 5px; }
+.prompt-box .mock-prof { margin-top: 10px; }
+
+/* 상황별 따라 말하기 */
+.scene-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.scene { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px; border: 1.5px solid var(--ink); border-radius: 14px; background: #fff; cursor: pointer; font: inherit; color: var(--ink); }
+.scene:hover { background: #fff8e1; }
+.scene-emoji { font-size: 26px; }
+
+/* 홈: 새 토플 더 연습하기 */
+.extra-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.extra-grid a { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 14px 10px; border: 1.5px solid var(--ink); border-radius: 14px; background: #fff; color: var(--ink); text-decoration: none; }
+.extra-grid a:hover { background: #fff8e1; }
+@media (max-width: 900px) { .extra-grid { grid-template-columns: 1fr 1fr; } }
+
+/* 미니 모의고사 */
+.mini-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.mini-item h3 { margin: 0 0 4px; }
+.mini-item .mock-sections { grid-template-columns: 1fr 1fr; margin-top: 12px; }
+.mini-item .mock-sec { padding: 8px 12px; }
+
+/* 유형별 공략 */
+.guide-table { width: 100%; border-collapse: collapse; background: #fff; }
+.guide-table th, .guide-table td { border: 1.5px solid var(--ink); padding: 8px 10px; text-align: left; vertical-align: top; }
+.guide-table th { background: #fff3c4; white-space: nowrap; }
+.guide-tips { display: grid; gap: 10px; padding-left: 22px; margin: 0; line-height: 1.65; }
+.guide-ex { background: #fff; border: 1.5px dashed var(--ink); border-radius: 12px; padding: 12px 14px; line-height: 1.65; white-space: pre-line; }
+.guide-scroll { overflow-x: auto; }
+
 /* ═════════ 휴대폰 화면 ═════════ */
 .mnav, .msheet-bg { display: none; }
 @media (max-width: 760px) {

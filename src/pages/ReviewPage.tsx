@@ -7,6 +7,8 @@ import { RepeatCard } from '../components/RepeatCard'
 import { prefetchSteps } from '../lib/recallSteps'
 import { DictationCard, ResponseCard } from '../components/ListeningCards'
 import { go } from '../App'
+import { QuizPanel, type QuizResult } from '../components/QuizPanel'
+import { findQuiz, questionsOf, type QuizSet } from '../lib/quiz'
 import { QuestionCard } from '../components/QuestionCard'
 import { formatKoDate, today } from '../lib/date'
 import { countReview, logSession, markReviewDone, REVIEW_SET } from '../lib/log'
@@ -23,9 +25,11 @@ const KIND_LABEL: Record<MistakeKind, string> = {
   repeat: '따라 말하기',
   conversation: '회화',
   writing: '작문',
+  reading: '리딩',
+  talk: '긴 듣기',
 }
 
-type Item = { m: Mistake; q?: Question; li?: ListenItem; si?: SentenceItem }
+type Item = { m: Mistake; q?: Question; li?: ListenItem; si?: SentenceItem; quiz?: { item: QuizSet; part: number | 'w' } }
 
 export function ReviewPage({ mode }: { mode: 'review' | 'notebook' }) {
   return mode === 'review' ? <ReviewSession /> : <Notebook />
@@ -63,6 +67,8 @@ function ReviewSession() {
         } else if (m.kind === 'sentence' && m.refId != null) {
           const si = await db.sentences.get(m.refId)
           out.push(si ? { m, si } : { m })
+        } else if (m.quizKey) {
+          out.push({ m, quiz: findQuiz(m.quizKey) ?? undefined })
         } else {
           out.push({ m })
         }
@@ -191,6 +197,15 @@ function ReviewSession() {
       </div>
       {it.q ? (
         <QuestionCard q={it.q} onDone={onAnswer} onSkip={skip} index={idx - setStart} total={setSize} />
+      ) : it.quiz ? (
+        // 리딩·긴 듣기: 지문이나 소리를 다시 주고 틀린 문제만 다시 푼다
+        <QuizPanel
+          key={it.m.id}
+          item={it.quiz.item}
+          only={it.quiz.part === 'w' ? undefined : it.quiz.part}
+          head={`${idx - setStart + 1} / ${setSize}`}
+          onDone={(r) => onAnswer(r.ok, quizAnswer(it.quiz!, r))}
+        />
       ) : it.li && it.m.kind === 'dictation' ? (
         <DictationCard key={it.m.id} item={it.li} accent="US" index={idx - setStart} total={setSize} onDone={(ok, u) => onAnswer(ok, u)} />
       ) : it.li && it.m.kind === 'repeat' && it.m.category !== MODEL_CATEGORY ? (
@@ -207,6 +222,13 @@ function ReviewSession() {
       )}
     </div>
   )
+}
+
+/** 오답 노트의 '마지막 내 답'에 남길 글 */
+function quizAnswer(quiz: { item: QuizSet; part: number | 'w' }, r: QuizResult): string {
+  if (quiz.part === 'w') return `${r.correct} / ${r.total}`
+  const picked = r.picked[quiz.part]
+  return picked == null ? '' : questionsOf(quiz.item.set)[quiz.part].options[picked]
 }
 
 /** 회화·작문·받아쓰기 오답: 내가 쓴 틀린 문장을 보고 고쳐 쓰기 */
@@ -390,7 +412,7 @@ function Notebook() {
         </div>
       </header>
       <p className="muted">
-        단어·리스닝·문장 만들기·작문·회화에서 틀린 것이 모두 여기 모여요. 1일 → 3일 → 7일 → 14일
+        단어·리딩·리스닝·문장 만들기·작문·회화에서 틀린 것이 모두 여기 모여요. 1일 → 3일 → 7일 → 14일
         간격으로 다시 나오고, {GRADUATE_STREAK}번 연속으로 맞히면 졸업해요.
       </p>
 

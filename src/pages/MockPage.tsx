@@ -8,10 +8,8 @@ import {
   parseWords,
   readingCount,
   type BuildItem,
-  type ListeningSet,
   type MC,
   type MockTest,
-  type ReadingSet,
 } from '../data/mockTests'
 import { sameWords, swappedOk } from '../lib/writing'
 import { correctWriting, gradeInterview, judgeSentence, type InterviewFeedback, type WritingFeedback } from '../ai/tasks'
@@ -24,11 +22,13 @@ import { listen, sttSupported } from '../lib/stt'
 import { shuffle } from '../lib/questions'
 import { useStudyTimer } from '../lib/useStudyTimer'
 import { FeedbackView } from './WritingPage'
+import { Choices, DailyText, ReviewQ, WordsBlock, setLines } from '../components/QuizParts'
+import { recordMiniQuiz, recordMiniRepeat, recordMiniSentence } from '../lib/quiz'
 import { AnswerRecorder, InterviewFeedbackBody } from './SpeakingPage'
 
-type Section = 'reading' | 'listening' | 'writing' | 'speaking'
+export type Section = 'reading' | 'listening' | 'writing' | 'speaking'
 
-const SECTION_KO: Record<Section, string> = {
+export const SECTION_KO: Record<Section, string> = {
   reading: '📖 읽기',
   listening: '🎧 듣기',
   writing: '✍️ 쓰기',
@@ -43,13 +43,11 @@ interface SectionResult {
   review: ReactNode
 }
 
-interface MockPayload {
+export interface MockPayload {
   testId: string
   section: Section
   score: string
 }
-
-const LETTERS = ['A', 'B', 'C', 'D']
 
 /* ───────────────────────── 시작 화면 ───────────────────────── */
 
@@ -109,7 +107,7 @@ export function MockPage() {
 
 /* ───────────────────────── 진행 ───────────────────────── */
 
-function Runner({ test, sections, onExit }: { test: MockTest; sections: Section[]; onExit: () => void }) {
+export function Runner({ test, sections, onExit }: { test: MockTest; sections: Section[]; onExit: () => void }) {
   const [i, setI] = useState(0)
   const [results, setResults] = useState<SectionResult[]>([])
   const [between, setBetween] = useState(false)
@@ -259,48 +257,6 @@ function Clock({ left, label }: { left: number; label?: string }) {
   )
 }
 
-function Choices({ q, value, onPick, num }: { q: MC; value: number | undefined; onPick: (i: number) => void; num?: number }) {
-  return (
-    <div className="mock-q">
-      <div className="mock-q-text">
-        {num != null && <span className="mock-num">{num}.</span>} {q.q}
-      </div>
-      <div className="choices one-col">
-        {q.options.map((o, i) => (
-          <button key={i} className={`choice ${value === i ? 'picked' : ''}`} onClick={() => onPick(i)}>
-            <span className="num">{LETTERS[i]}</span>
-            {o}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function ReviewQ({ q, picked, num }: { q: MC; picked: number | undefined; num: number }) {
-  const ok = picked === q.answer
-  return (
-    <li className={`mock-rq ${ok ? 'ok' : 'no'}`}>
-      <div>
-        <b>
-          {ok ? '⭕' : '❌'} {num}. {q.q}
-        </b>
-      </div>
-      <div className="small">
-        정답 <b>({LETTERS[q.answer]}) {q.options[q.answer]}</b>
-        {!ok && (
-          <>
-            {' '}
-            · 내 답{' '}
-            <span className="bad-text">{picked == null ? '안 고름' : `(${LETTERS[picked]}) ${q.options[picked]}`}</span>
-          </>
-        )}
-      </div>
-      <div className="muted small">{q.why}</div>
-    </li>
-  )
-}
-
 function ModuleIntro({ title, lines, onStart }: { title: string; lines: string[]; onStart: () => void }) {
   return (
     <section className="card window green">
@@ -319,88 +275,21 @@ function ModuleIntro({ title, lines, onStart }: { title: string; lines: string[]
 
 /* ───────────────────────── 읽기 ───────────────────────── */
 
-function DailyText({ set }: { set: Extract<ReadingSet, { kind: 'daily' }> }) {
-  return (
-    <div className={`mock-doc ${set.format}`}>
-      {set.title && <div className="mock-doc-title">{set.title}</div>}
-      {set.meta && (
-        <table className="mock-meta">
-          <tbody>
-            {set.meta.map((m) => (
-              <tr key={m.k}>
-                <th>{m.k}:</th>
-                <td>{m.v}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      <div className="mock-doc-body">{set.body}</div>
-    </div>
-  )
-}
-
-function WordsBlock({
-  text,
-  prefix,
-  ans,
-  set,
-  review,
-}: {
-  text: string
-  prefix: string
-  ans: Record<string, string | number>
-  set?: (k: string, v: string) => void
-  review?: boolean
-}) {
-  const pieces = useMemo(() => parseWords(text), [text])
-  return (
-    <p className="mock-words">
-      {pieces.map((p, i) => {
-        if (p.kind === 'text') return <span key={i}>{p.text}</span>
-        const k = `${prefix}b${p.n}`
-        const v = String(ans[k] ?? '')
-        const ok = v.trim().toLowerCase() === p.missing.toLowerCase()
-        return (
-          <span key={i} className="mock-blank">
-            {p.shown}
-            {review ? (
-              <span className={ok ? 'good-text' : 'bad-text'} title={ok ? '' : `내 답: ${v || '(빈칸)'}`}>
-                {ok ? p.missing : <u>{p.missing}</u>}
-              </span>
-            ) : (
-              <input
-                value={v}
-                maxLength={p.missing.length}
-                style={{ width: `${p.missing.length * 0.72 + 0.9}em` }}
-                placeholder={'_'.repeat(p.missing.length)}
-                onChange={(e) => set?.(k, e.target.value.replace(/\s/g, ''))}
-                aria-label={`빈칸 ${p.n + 1}`}
-                autoComplete="off"
-                spellCheck={false}
-              />
-            )}
-          </span>
-        )
-      })}
-    </p>
-  )
-}
-
 function ReadingSection({ test, onDone }: { test: MockTest; onDone: (r: SectionResult, c: number, t: number) => void }) {
   const mods = test.reading.modules
+  const T = test.time ?? MOCK_TIME
   const [mod, setMod] = useState(0)
   const [phase, setPhase] = useState<'intro' | 'run'>('intro')
   const [idx, setIdx] = useState(0)
   const [ans, setAns] = useState<Record<string, string | number>>({})
   const set = (k: string, v: string | number) => setAns((a) => ({ ...a, [k]: v }))
-  const left = useCountdown(MOCK_TIME.readingModule, `r${mod}`, phase === 'run', () => submitModule(true))
+  const left = useCountdown(T.readingModule, `r${mod}`, phase === 'run', () => submitModule(true))
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [mod, idx, phase])
 
   function submitModule(timeUp = false) {
-    if (!timeUp && !confirm(`모듈 ${mod + 1}을 제출할까요? 제출하면 이 모듈로 돌아올 수 없어요.`)) return
+    if (!timeUp && !confirm(test.mini ? '읽기를 제출할까요?' : `모듈 ${mod + 1}을 제출할까요? 제출하면 이 모듈로 돌아올 수 없어요.`)) return
     if (mod + 1 < mods.length) {
       setMod(mod + 1)
       setIdx(0)
@@ -414,7 +303,7 @@ function ReadingSection({ test, onDone }: { test: MockTest; onDone: (r: SectionR
     const review: ReactNode[] = []
     mods.forEach((m, mi) => {
       let num = 0
-      review.push(<h3 key={`h${mi}`}>모듈 {mi + 1}</h3>)
+      if (!test.mini) review.push(<h3 key={`h${mi}`}>모듈 {mi + 1}</h3>)
       m.forEach((s, si) => {
         const prefix = `r${mi}-${si}-`
         if (s.kind === 'words') {
@@ -425,6 +314,7 @@ function ReadingSection({ test, onDone }: { test: MockTest; onDone: (r: SectionR
           c += got
           t += blanks.length
           num += blanks.length
+          if (test.mini) recordMiniQuiz(test.id, 'r', si, 'w', blanks.flatMap((p) => (p.kind === 'blank' ? [String(ans[`${prefix}b${p.n}`] ?? '')] : [])))
           review.push(
             <div key={prefix} className="mock-rset">
               <div className="tag">빈칸 단어 완성 · {got} / {blanks.length}</div>
@@ -438,6 +328,7 @@ function ReadingSection({ test, onDone }: { test: MockTest; onDone: (r: SectionR
             if (picked === q.answer) c++
             t++
             num++
+            if (test.mini) recordMiniQuiz(test.id, 'r', si, qi, picked)
             return <ReviewQ key={qi} q={q} picked={picked} num={num} />
           })
           review.push(
@@ -459,11 +350,11 @@ function ReadingSection({ test, onDone }: { test: MockTest; onDone: (r: SectionR
   if (phase === 'intro')
     return (
       <ModuleIntro
-        title={`읽기 모듈 ${mod + 1} / ${mods.length}`}
+        title={test.mini ? '읽기' : `읽기 모듈 ${mod + 1} / ${mods.length}`}
         lines={[
-          `${readingCount(m)}문제, 제한 시간 ${MOCK_TIME.readingModule / 60}분`,
-          '빈칸 단어 완성 → 일상 글 → 학술 지문 순서예요.',
-          '모듈 안에서는 이전·다음으로 오갈 수 있지만, 제출하면 돌아올 수 없어요.',
+          `${test.mini ? '3' : readingCount(m)}문제, 제한 시간 ${T.readingModule / 60}분`,
+          `${test.mini ? '단어 완성(빈칸 10개)' : '빈칸 단어 완성'} → 일상 글 → 학술 지문 순서예요.`,
+          `${test.mini ? '제출하기 전까지는' : '모듈 안에서는'} 이전·다음으로 오갈 수 있지만, 제출하면 돌아올 수 없어요.`,
         ]}
         onStart={() => setPhase('run')}
       />
@@ -479,7 +370,7 @@ function ReadingSection({ test, onDone }: { test: MockTest; onDone: (r: SectionR
     <>
       <div className="mock-bar">
         <span>
-          읽기 모듈 {mod + 1} · 세트 {idx + 1} / {m.length}
+          {test.mini ? '읽기' : `읽기 모듈 ${mod + 1} · 세트`} {idx + 1} / {m.length}
         </span>
         <Clock left={left} />
       </div>
@@ -530,7 +421,7 @@ function ReadingSection({ test, onDone }: { test: MockTest; onDone: (r: SectionR
           </button>
         ) : (
           <button className="btn" onClick={() => submitModule()}>
-            모듈 {mod + 1} 제출
+            {test.mini ? '읽기 제출' : `모듈 ${mod + 1} 제출`}
           </button>
         )}
       </div>
@@ -540,12 +431,9 @@ function ReadingSection({ test, onDone }: { test: MockTest; onDone: (r: SectionR
 
 /* ───────────────────────── 듣기 ───────────────────────── */
 
-function setLines(s: ListeningSet) {
-  return s.kind === 'response' ? [{ s: s.speaker, t: s.line }] : s.lines
-}
-
 function ListeningSection({ test, onDone }: { test: MockTest; onDone: (r: SectionResult, c: number, t: number) => void }) {
   const mods = test.listening.modules
+  const T = test.time ?? MOCK_TIME
   const [mod, setMod] = useState(0)
   const [phase, setPhase] = useState<'intro' | 'run'>('intro')
   const [idx, setIdx] = useState(0)
@@ -554,7 +442,7 @@ function ListeningSection({ test, onDone }: { test: MockTest; onDone: (r: Sectio
   const [practice, setPractice] = useState(false)
   const [ans, setAns] = useState<Record<string, number>>({})
   const cancel = useRef<() => void>(() => {})
-  const left = useCountdown(MOCK_TIME.listeningModule, `l${mod}`, phase === 'run', () => endModule())
+  const left = useCountdown(T.listeningModule, `l${mod}`, phase === 'run', () => endModule())
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [mod, idx, phase])
@@ -606,7 +494,7 @@ function ListeningSection({ test, onDone }: { test: MockTest; onDone: (r: Sectio
     const review: ReactNode[] = []
     mods.forEach((mm, mi) => {
       let num = 0
-      review.push(<h3 key={`h${mi}`}>모듈 {mi + 1}</h3>)
+      if (!test.mini) review.push(<h3 key={`h${mi}`}>모듈 {mi + 1}</h3>)
       mm.forEach((ss, si) => {
         const p = `l${mi}-${si}-`
         const qs: MC[] = ss.kind === 'response' ? [{ q: 'Choose the best response.', options: ss.options, answer: ss.answer, why: ss.why }] : ss.questions
@@ -615,6 +503,7 @@ function ListeningSection({ test, onDone }: { test: MockTest; onDone: (r: Sectio
           if (picked === q.answer) c++
           t++
           num++
+          if (test.mini) recordMiniQuiz(test.id, 'l', si, qi, picked)
           return <ReviewQ key={qi} q={q} picked={picked} num={num} />
         })
         review.push(
@@ -640,10 +529,10 @@ function ListeningSection({ test, onDone }: { test: MockTest; onDone: (r: Sectio
   if (phase === 'intro')
     return (
       <ModuleIntro
-        title={`듣기 모듈 ${mod + 1} / ${mods.length}`}
+        title={test.mini ? '듣기' : `듣기 모듈 ${mod + 1} / ${mods.length}`}
         lines={[
-          `${listeningCount(m)}문제, 제한 시간 ${MOCK_TIME.listeningModule / 60}분`,
-          '응답 고르기 → 대화 → 공지 → 강의 순서예요. 대본은 보이지 않아요.',
+          `${listeningCount(m)}문제, 제한 시간 ${T.listeningModule / 60}분`,
+          `응답 고르기 → 대화 → ${test.mini ? '공지 또는 강연' : '공지 → 강의'} 순서예요. 대본은 보이지 않아요.`,
           '실제 시험처럼 한 번만 들을 수 있고, 지난 문제로 돌아갈 수 없어요.',
         ]}
         onStart={() => setPhase('run')}
@@ -658,7 +547,7 @@ function ListeningSection({ test, onDone }: { test: MockTest; onDone: (r: Sectio
     <>
       <div className="mock-bar">
         <span>
-          듣기 모듈 {mod + 1} · {idx + 1} / {m.length}
+          {test.mini ? '듣기' : `듣기 모듈 ${mod + 1} ·`} {idx + 1} / {m.length}
         </span>
         <label className="small mock-practice">
           <input type="checkbox" checked={practice} onChange={(e) => setPractice(e.target.checked)} /> 연습 모드(다시 듣기)
@@ -693,7 +582,7 @@ function ListeningSection({ test, onDone }: { test: MockTest; onDone: (r: Sectio
       <div className="row spread">
         <span className="muted small">한 번 넘어가면 돌아올 수 없어요.</span>
         <button className="btn" disabled={playing || plays === 0} onClick={next}>
-          {idx + 1 < m.length ? '다음 →' : `모듈 ${mod + 1} 끝내기`}
+          {idx + 1 < m.length ? '다음 →' : test.mini ? '듣기 끝내기' : `모듈 ${mod + 1} 끝내기`}
         </button>
       </div>
     </>
@@ -755,13 +644,14 @@ function countWords(s: string) {
 
 function WritingSection({ test, onDone }: { test: MockTest; onDone: (r: SectionResult, c: number, t: number) => void }) {
   const w = test.writing
+  const T = test.time ?? MOCK_TIME
   const [phase, setPhase] = useState<'build' | 'email' | 'discussion' | 'grading'>('build')
   const [bi, setBi] = useState(0)
   const [build, setBuild] = useState<number[][]>(() => w.build.map(() => []))
   const [email, setEmail] = useState('')
   const [disc, setDisc] = useState('')
   const [err, setErr] = useState<string | null>(null)
-  const limit = phase === 'build' ? MOCK_TIME.build : phase === 'email' ? MOCK_TIME.email : MOCK_TIME.discussion
+  const limit = phase === 'build' ? T.build : phase === 'email' ? T.email : T.discussion
   const left = useCountdown(limit, phase, phase !== 'grading', () => advance(true))
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -797,6 +687,8 @@ function WritingSection({ test, onDone }: { test: MockTest; onDone: (r: SectionR
         }),
       )
     const bc = buildRes.filter((x) => x.ok).length
+    if (test.mini)
+      for (const r of buildRes) await recordMiniSentence({ context: r.b.context, answer: buildAnswer(r.b), ko: r.b.ko, extra: r.b.extra }, r.ok, r.user)
 
     let fe: WritingFeedback | null = null
     let fd: WritingFeedback | null = null
@@ -948,6 +840,7 @@ function NoAi({ has, wrote }: { has: boolean; wrote: boolean }) {
 
 function SpeakingSection({ test, onDone }: { test: MockTest; onDone: (r: SectionResult, c: number, t: number) => void }) {
   const sp = test.speaking
+  const T = test.time ?? MOCK_TIME
   const [phase, setPhase] = useState<'intro' | 'repeat' | 'interview-intro' | 'interview' | 'grading'>('intro')
   const [ri, setRi] = useState(0)
   const [ii, setIi] = useState(0)
@@ -958,6 +851,8 @@ function SpeakingSection({ test, onDone }: { test: MockTest; onDone: (r: Section
   async function grade(all: string[]) {
     setPhase('grading')
     const avg = rep.length ? rep.reduce((a, r) => a + r.acc, 0) / rep.length : 0
+    if (test.mini)
+      for (const [k, x] of rep.entries()) await recordMiniRepeat(sp.repeat.lines[k], sp.repeat.ko?.[k] ?? '', x.acc >= 0.8, x.said)
     let fb: InterviewFeedback | null = null
     let err: string | null = null
     const hasKey = !!(await getSettings()).geminiKey
@@ -1035,7 +930,7 @@ function SpeakingSection({ test, onDone }: { test: MockTest; onDone: (r: Section
     return (
       <ModuleIntro
         title="말하기 1부: 듣고 따라 말하기"
-        lines={[sp.repeat.setting, `${sp.repeat.lines.length}문장. 들은 직후 자동으로 녹음이 시작돼요 (최대 ${MOCK_TIME.repeatSec}초).`, '준비 시간은 없어요.']}
+        lines={[sp.repeat.setting, `${sp.repeat.lines.length}문장. 들은 직후 자동으로 녹음이 시작돼요 (문장 길이에 따라 ${Math.min(...T.repeat)}~${Math.max(...T.repeat)}초).`, '준비 시간은 없어요.']}
         onStart={() => setPhase('repeat')}
       />
     )
@@ -1047,6 +942,7 @@ function SpeakingSection({ test, onDone }: { test: MockTest; onDone: (r: Section
         line={sp.repeat.lines[ri]}
         num={ri + 1}
         total={sp.repeat.lines.length}
+        sec={T.repeat[ri] ?? 12}
         onDone={(said) => {
           setRep((r) => [...r, { said, acc: gradeDictation(sp.repeat.lines[ri], said).accuracy }])
           if (ri + 1 < sp.repeat.lines.length) setRi(ri + 1)
@@ -1058,7 +954,7 @@ function SpeakingSection({ test, onDone }: { test: MockTest; onDone: (r: Section
     return (
       <ModuleIntro
         title="말하기 2부: 인터뷰"
-        lines={[sp.interview.setting, `질문 ${sp.interview.questions.length}개, 질문마다 ${MOCK_TIME.interviewSec}초 동안 대답해요.`, '질문을 듣고 “대답 시작”을 누르세요.']}
+        lines={[sp.interview.setting, `질문 ${sp.interview.questions.length}개, 질문마다 ${T.interviewSec}초 동안 대답해요.`, '질문을 듣고 “대답 시작”을 누르세요.']}
         onStart={() => setPhase('interview')}
       />
     )
@@ -1080,10 +976,10 @@ function SpeakingSection({ test, onDone }: { test: MockTest; onDone: (r: Section
   return <section className="card window">채점하는 중… AI 평가는 30초쯤 걸릴 수 있어요.</section>
 }
 
-function RepeatItem({ speaker, line, num, total, onDone }: { speaker: string; line: string; num: number; total: number; onDone: (said: string) => void }) {
+function RepeatItem({ speaker, line, num, total, sec, onDone }: { speaker: string; line: string; num: number; total: number; sec: number; onDone: (said: string) => void }) {
   const [phase, setPhase] = useState<'listen' | 'rec' | 'done'>('listen')
   const [live, setLive] = useState('')
-  const [left, setLeft] = useState(MOCK_TIME.repeatSec)
+  const [left, setLeft] = useState(sec)
   const said = useRef('')
   const rec = useRef<{ stop: () => void } | null>(null)
   const doneRef = useRef(onDone)
@@ -1095,7 +991,7 @@ function RepeatItem({ speaker, line, num, total, onDone }: { speaker: string; li
     seq.done.then(() => {
       if (!alive) return
       setPhase('rec')
-      const end = Date.now() + MOCK_TIME.repeatSec * 1000
+      const end = Date.now() + sec * 1000
       const t = setInterval(() => {
         const l = Math.max(0, Math.ceil((end - Date.now()) / 1000))
         setLeft(l)
@@ -1121,7 +1017,7 @@ function RepeatItem({ speaker, line, num, total, onDone }: { speaker: string; li
       seq.cancel()
       rec.current?.stop()
     }
-  }, [speaker, line])
+  }, [speaker, line, sec])
 
   return (
     <section className="card window green mock-set">

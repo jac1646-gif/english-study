@@ -3,11 +3,14 @@ import { db, type ListenItem } from '../db/db'
 import { shuffle } from './questions'
 import { generateListening } from '../ai/tasks'
 
+/** 상황별 따라 말하기 문장은 topic이 이렇게 시작한다. 일반 따라 말하기에는 섞지 않는다 (같은 문장이 두 번 나오지 않게) */
+export const SCENARIO_TOPIC = '상황: '
+
 /** 아직 안 들은 문제·덜 들은 문제부터 고른다 (같은 횟수 안에서는 섞기) */
 export async function pickListenItems(type: ListenItem['type'], n: number): Promise<ListenItem[]> {
   const s = await getSettings()
   const stage = s.stage
-  const load = async () => (await db.listening.where('type').equals(type).toArray()).filter((x) => type === 'model' || atLevel(x, stage))
+  const load = async () => (await db.listening.where('type').equals(type).toArray()).filter((x) => type === 'model' || (atLevel(x, stage) && !x.topic?.startsWith(SCENARIO_TOPIC)))
   let all = await load()
   // 안 풀어 본 문제가 모자라면 AI로 새 문제를 채운다 (키가 있을 때만, 실패하면 있던 문제로)
   if (type !== 'model' && s.geminiKey && all.filter((x) => x.seen === 0).length < n) {
