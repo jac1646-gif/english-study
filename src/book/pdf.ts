@@ -3,6 +3,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist'
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.min.mjs'
 import workerCode from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?raw'
 import { bookDb } from './bookDb'
+import { fitBook } from './bookMap'
 
 let workerUrl = ''
 function setup() {
@@ -39,7 +40,12 @@ export function openPdf(blob: Blob): Promise<PDFDocumentProxy> {
 /** 저장된 책을 한 번만 열어 둔다 (책 화면과 복습 화면이 같이 쓴다) */
 let opened: Promise<PDFDocumentProxy | null> | null = null
 export function savedPdf(): Promise<PDFDocumentProxy | null> {
-  opened ??= bookDb.files.get('pdf').then((f) => (f ? openPdf(f.blob) : null))
+  opened ??= bookDb.files.get('pdf').then(async (f) => {
+    if (!f) return null
+    const doc = await openPdf(f.blob)
+    await fitBook(doc, renderPage)
+    return doc
+  })
   opened.catch(() => (opened = null))
   return opened
 }

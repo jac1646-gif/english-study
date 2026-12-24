@@ -1,9 +1,9 @@
 /**
  * '내 책' 화면에서 쓰는 쪽 안내 (562쪽짜리 토플 BASIC 교재 스캔본 기준).
  * 쪽 번호와 문제 번호, 직접 붙인 이름만 있고 책 내용은 들어 있지 않다.
- * 쪽 번호는 모두 PDF 쪽 기준.
+ * 표의 쪽 번호는 모두 562쪽 스캔본 기준이고, 밖으로 내보낼 때 지금 연 파일의 쪽 번호로 바꾼다.
  */
-export const KNOWN_PAGES = 562
+import { bookPage, filePage, KNOWN_PAGES, mapTurn } from '../book/bookMap'
 
 /** 답 적는 방식: 객관식 / 빈칸·문장 쓰기 / 글쓰기 / 말하기 */
 export type SheetForm = 'choice' | 'text' | 'essay' | 'speak'
@@ -52,7 +52,7 @@ const example = (id: string, form: SheetForm, rows: Row[], extra: Partial<BookUn
 
 const PAIR = { opts: ['앞', '뒤'] }
 
-export const BOOK_UNITS: BookUnit[] = [
+const UNITS: BookUnit[] = [
   // 기초 단원
   ...quiz('choice', '단어 완성', 1, 13, 13, 3, 397, 397, PAIR),
   ...quiz('choice', '단어 완성', 2, 15, 15, 10, 397, 397, PAIR),
@@ -229,8 +229,12 @@ export const BOOK_UNITS: BookUnit[] = [
   ], { audio: true }),
 ]
 
+interface Chapter {
+  group: string
+  items: { label: string; page: number }[]
+}
 /** 바로가기 (처음 쪽) */
-export const BOOK_CHAPTERS: { group: string; items: { label: string; page: number }[] }[] = [
+const CHAPTERS: Chapter[] = [
   { group: '시작', items: [{ label: '시험 안내', page: 3 }, { label: '학습 계획표', page: 7 }] },
   {
     group: '📖 읽기',
@@ -285,6 +289,20 @@ export const BOOK_CHAPTERS: { group: string; items: { label: string; page: numbe
   },
 ]
 
+let fitted: { turn: number; units: BookUnit[]; chapters: Chapter[] } | null = null
+/** 지금 연 PDF의 쪽 번호로 바꾼 표. 같은 책이면 늘 같은 객체를 준다 */
+function fit() {
+  if (fitted?.turn !== mapTurn())
+    fitted = {
+      turn: mapTurn(),
+      units: UNITS.map((u) => ({ ...u, from: filePage(u.from), to: filePage(u.to), ans: [filePage(u.ans[0]), filePage(u.ans[1])] })),
+      chapters: CHAPTERS.map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, page: filePage(i.page) })) })),
+    }
+  return fitted
+}
+export const bookUnits = (): BookUnit[] => fit().units
+export const bookChapters = (): Chapter[] => fit().chapters
+
 /** 해설이 문제와 다른 쪽에 있는지 */
 export const answersApart = (u: BookUnit) => u.ans[0] > u.to
 
@@ -301,7 +319,8 @@ export function unitHint(u: BookUnit): string {
 }
 
 /** 책 종이에 인쇄된 쪽 번호 */
-export function printedPage(p: number): string | null {
+export function printedPage(file: number): string | null {
+  const p = bookPage(file)
   if (p >= 3 && p <= 393) return `${p + 6}쪽`
   if (p >= 397 && p <= KNOWN_PAGES) return `해설 ${p - 395}쪽`
   return null
@@ -312,7 +331,8 @@ const pad = (n: number) => String(n).padStart(2, '0')
 const oneThenTwo = (page: number, start: number, first: number) => (page === start ? [first] : [first + (page - start) * 2 - 1, first + (page - start) * 2])
 
 /** 그 쪽에 인쇄된 음성 이름. '_'로 끝나면 그 이름으로 시작하는 음성 전부 */
-export function trackNames(p: number): string[] {
+export function trackNames(file: number): string[] {
+  const p = bookPage(file)
   const inR = (a: number, b: number) => p >= a && p <= b
   if (p === 86) return ['L1_01_01']
   if (p === 89) return ['L1_01_04', 'L1_01_05', 'L1_01_06']
@@ -362,5 +382,5 @@ export function isBookAudio(names: string[]): boolean {
 }
 
 export function unitAt(p: number): BookUnit | null {
-  return BOOK_UNITS.find((u) => p >= u.from && p <= u.to) ?? null
+  return bookUnits().find((u) => p >= u.from && p <= u.to) ?? null
 }

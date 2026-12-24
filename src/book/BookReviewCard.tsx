@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import type { Mistake } from '../db/db'
 import { go } from '../App'
-import { KNOWN_PAGES } from '../data/bookIndex'
+import { bookPage, isKnownBook } from './bookMap'
 import { pageArea, pageOfQuestion } from '../data/bookSpots'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Player, ScriptPlayer, tracksFor, useTracks } from './BookAudio'
@@ -16,7 +16,7 @@ import { hasSpots, SpotLayer } from './SpotLayer'
 export function BookReviewCard({ m, head, onDone, onSkip }: { m: Mistake; head: string; onDone: (ok: boolean, user: string) => void; onSkip: () => void }) {
   const ref = parseBookKey(m.quizKey)
   const [doc, setDoc] = useState<PDFDocumentProxy | null | undefined>(undefined)
-  const [page, setPage] = useState(() => (ref ? (ref.unit && pageOfQuestion(ref.from, ref.to, ref.q)) || ref.from : 1))
+  const [page, setPage] = useState(1)
   const [mine, setMine] = useState('')
   const [shown, setShown] = useState(false)
   const [box, setBox] = useState<HTMLDivElement | null>(null)
@@ -27,8 +27,21 @@ export function BookReviewCard({ m, head, onDone, onSkip }: { m: Mistake; head: 
   const linked = useLiveQuery(() => bookDb.pages.get(page).then((p) => p?.tracks ?? []), [page])
 
   useEffect(() => {
-    savedPdf().then(setDoc, () => setDoc(null))
-  }, [])
+    let live = true
+    savedPdf().then(
+      (d) => {
+        if (!live) return
+        // 쪽 번호는 책을 열어 쪽을 맞춘 다음에야 알 수 있다
+        const r = parseBookKey(m.quizKey)
+        if (r) setPage((r.unit && pageOfQuestion(r.from, r.to, r.q)) || r.from)
+        setDoc(d)
+      },
+      () => live && setDoc(null),
+    )
+    return () => {
+      live = false
+    }
+  }, [m.quizKey])
   useEffect(() => {
     if (!box) return
     const ro = new ResizeObserver(() => setWidth(Math.min(820, box.clientWidth)))
@@ -48,7 +61,7 @@ export function BookReviewCard({ m, head, onDone, onSkip }: { m: Mistake; head: 
         </div>
       </div>
     )
-  const known = doc.numPages === KNOWN_PAGES
+  const known = isKnownBook()
   const free = !!ref.unit?.free
   // 답이 문장인데 정답표가 없으면(다른 컴퓨터) 글자로 쓰게 한다
   const onPage = known && !!ref.unit && hasSpots(page) && (ref.choice || free || !!key?.order || !/ /.test(m.answer.trim()))
@@ -56,7 +69,7 @@ export function BookReviewCard({ m, head, onDone, onSkip }: { m: Mistake; head: 
   const self = !m.answer || free
   const right = ref.choice ? answerLetter(m.answer, ref.unit) : m.answer
   const names = optionNames(ref.unit)
-  const area = known ? pageArea(page) : undefined
+  const area = known ? pageArea(bookPage(page)) : undefined
   const ok = isPicked(mine) ? !!key && checkAnswer(mine, key) : sameBookAnswer(mine, right) || (!!key?.word && sameBookAnswer(mine, key.word))
   const shownMine = answerName(answerText(mine, key ?? undefined), ref.choice, ref.unit)
   const here = tracksFor(page, known, tracks ?? [], linked)
