@@ -1089,3 +1089,26 @@ a.btn { text-decoration: none; }
 .problem-check { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 6px; max-width: 100%; }
 .problem-result { display: flex; flex-direction: column; gap: 6px; background: #fff; border: 1.5px solid var(--ink); border-radius: 12px; padding: 12px 14px; max-width: 100%; }
 .problem-diff { border-left: 3px solid var(--ink); padding-left: 10px; overflow-wrap: anywhere; }
+
+/* 책 진도·출석 */
+.bk-today { background: #fff3c4; border: 1.5px solid var(--ink); border-radius: 99px; padding: 4px 12px; font-size: 13px; font-weight: 800; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.bk-today.full { background: var(--good-soft); }
+.bp-plan { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+.bp-plan button { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; background: #fff; border: 1.5px solid var(--ink); border-radius: 12px; padding: 10px 14px; font: inherit; color: var(--ink); cursor: pointer; }
+.bp-plan button:hover { background: #fff8e1; }
+.bp-plan button.done { background: var(--good-soft); }
+.bp-plan b { flex: none; min-width: 84px; }
+.bp-check { flex: none; width: 24px; height: 24px; border: 1.5px solid var(--ink); border-radius: 50%; background: #fff; display: grid; place-items: center; font-weight: 900; font-size: 14px; }
+.bp-plan .done .bp-check { background: var(--green); }
+.bp-pace { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.bp-day { margin: 14px 0 0; }
+.bp .cal-d.sel:not(.today) { outline: 2.5px solid var(--ink); outline-offset: 1px; }
+.bp .cal-d.sel { background-color: #fff; }
+.bp .cal-d.sel.att { background-color: var(--green); }
+.bp .cal-d.sel.some { background-color: #fff1c2; }
+.bp-group h3 { margin: 16px 0 6px; }
+.bp-ch { display: grid; grid-template-columns: minmax(110px, 1.1fr) minmax(50px, 1fr) 40px 92px; gap: 10px; align-items: center; min-height: 40px; }
+.bp-ch .link { text-align: left; }
+.bp-ch .small-btn { white-space: nowrap; padding: 5px 8px; }
+.bp-pct { text-align: right; font-weight: 800; }
+.bp-end { text-align: center; }

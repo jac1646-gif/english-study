@@ -16,6 +16,7 @@ export type NavIconName =
   | 'mini'
   | 'guide'
   | 'book'
+  | 'bookplan'
   | 'reading'
   | 'ranking'
   | 'words'
@@ -213,6 +214,17 @@ const GLYPHS: Record<NavIconName, { blob: ReactNode; line: ReactNode }> = {
         <path d="M24.6 22.4H9.2a2.4 2.4 0 1 0 0 4.8h15.4Z" />
         <path d="M19.6 4.8v5.4l-1.8-1.5-1.8 1.5V4.8" />
         <Face x={15} y={15.8} s={0.9} />
+      </>
+    ),
+  },
+  bookplan: {
+    blob: <path d="M6 6.5h18a2 2 0 0 1 2 2V25a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8.5a2 2 0 0 1 2-2Z" fill={C.orange} transform="translate(.8 .8)" />,
+    line: (
+      <>
+        <path d="M6.2 6.4h19.6a2 2 0 0 1 2 2v16.8a2 2 0 0 1-2 2H6.2a2 2 0 0 1-2-2V8.4a2 2 0 0 1 2-2Z" />
+        <path d="M10.4 3.8v5M21.6 3.8v5" />
+        <Face x={12.2} y={17} s={0.85} />
+        <path d="m18.4 18.6 2.4 2.6 4.2-5.8" />
       </>
     ),
   },

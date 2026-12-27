@@ -23,10 +23,10 @@ export interface BackupData {
   sentences?: unknown[]
   settings: { key: string; value: unknown }[]
   /** 내 책에 남긴 공부 흔적 (책 PDF와 음성 파일은 lib/bookDrive.ts가 따로 백업한다) */
-  book?: { pages: unknown[]; sheets: unknown[]; scripts: unknown[]; lastPage?: number }
+  book?: { pages: unknown[]; sheets: unknown[]; scripts: unknown[]; steps?: unknown[]; days?: unknown[]; lastPage?: number }
 }
 
-const BOOK_TABLES = ['pages', 'sheets', 'scripts'] as const
+const BOOK_TABLES = ['pages', 'sheets', 'scripts', 'steps', 'days'] as const
 const LAST_PAGE = 'bookLastPage'
 /** 드라이브 기록으로 바뀌면 열려 있는 책 화면을 새로 그린다 */
 export const BOOK_RESTORED = 'book-restored'
@@ -60,6 +60,8 @@ export async function makeBackup(): Promise<BackupData> {
       pages: await bookDb.pages.toArray(),
       sheets: await bookDb.sheets.toArray(),
       scripts: await bookDb.scripts.toArray(),
+      steps: await bookDb.steps.toArray(),
+      days: await bookDb.days.toArray(),
       lastPage: lastPage(),
     },
   }
@@ -92,8 +94,11 @@ export async function restoreBackup(data: BackupData): Promise<void> {
     if (book) {
       await bookDb.transaction('rw', BOOK_TABLES.map((t) => bookDb.table(t)), async () => {
         for (const t of BOOK_TABLES) {
+          const rows = book[t]
+          // 진도 기록이 없던 예전 백업이면 지금 것을 그대로 둔다
+          if (!rows) continue
           await bookDb.table(t).clear()
-          await bookDb.table(t).bulkPut(book[t] ?? [])
+          await bookDb.table(t).bulkPut(rows)
         }
       })
       try {
