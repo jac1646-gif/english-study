@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type ListenItem, type Mistake, type MistakeKind, type SentenceItem } from '../db/db'
 import { BuildSentenceCard } from '../components/BuildSentenceCard'
+import { ProblemCheck } from '../components/ProblemCheck'
+import { mistakeTarget } from '../lib/problemFix'
 import { RecallCard } from '../components/RecallCard'
 import { RepeatCard } from '../components/RepeatCard'
 import { prefetchSteps } from '../lib/recallSteps'
@@ -280,6 +282,7 @@ function RewriteCard({ m, onDone }: { m: Mistake; onDone: (ok: boolean, u: strin
               틀렸어요
             </button>
           </div>
+          <ProblemCheck target={() => mistakeTarget(m)} user={input} correct={auto} />
         </div>
       )}
     </div>

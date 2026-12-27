@@ -59,8 +59,8 @@ export async function applyWordResult(
       kind: 'word',
       refId: w.id,
       testType: type,
-      prompt: w.word,
-      answer: w.meaning,
+      prompt: fresh.word,
+      answer: fresh.meaning,
       userAnswer,
       category:
         type === 'en2ko' ? '뜻' : type === 'synonym' ? '동의어' : type === 'blank' ? '문맥' : '철자',

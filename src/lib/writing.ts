@@ -2,6 +2,7 @@ import { atLevel, getSettings } from './settings'
 import { db, type SentenceItem } from '../db/db'
 import { shuffle } from './questions'
 import { generateSentences } from '../ai/tasks'
+import type { BuildItem } from '../data/mockTests'
 
 export async function pickSentences(n: number): Promise<SentenceItem[]> {
   const s = await getSettings()
@@ -90,4 +91,11 @@ export function swappedOk(user: string, answer: string): boolean {
       }
   }
   return false
+}
+
+/** 모의고사 문장 만들기의 정답 문장 전체 */
+export function buildAnswer(b: BuildItem): string {
+  const mid = b.chunks.join(' ')
+  const after = /^[.?!]/.test(b.after) ? b.after : ' ' + b.after
+  return `${b.before ? b.before + ' ' : ''}${mid}${after}`
 }

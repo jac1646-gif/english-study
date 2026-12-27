@@ -11,7 +11,7 @@ import {
   type MC,
   type MockTest,
 } from '../data/mockTests'
-import { sameWords, swappedOk } from '../lib/writing'
+import { buildAnswer, sameWords, swappedOk } from '../lib/writing'
 import { correctWriting, gradeInterview, judgeSentence, type InterviewFeedback, type WritingFeedback } from '../ai/tasks'
 import { gradeDictation } from '../lib/dictation'
 import { logSession } from '../lib/log'
@@ -22,7 +22,9 @@ import { listen, sttSupported } from '../lib/stt'
 import { shuffle } from '../lib/questions'
 import { useStudyTimer } from '../lib/useStudyTimer'
 import { FeedbackView } from './WritingPage'
-import { Choices, DailyText, ReviewQ, WordsBlock, setLines } from '../components/QuizParts'
+import { CheckedQ, Choices, DailyText, WordsBlock, setLines } from '../components/QuizParts'
+import { ProblemCheck } from '../components/ProblemCheck'
+import { buildTarget, dropBuildMistake, dropQuizMistake, quizTarget, repeatLineTarget } from '../lib/problemFix'
 import { recordMiniQuiz, recordMiniRepeat, recordMiniSentence } from '../lib/quiz'
 import { AnswerRecorder, InterviewFeedbackBody } from './SpeakingPage'
 
@@ -320,6 +322,12 @@ function ReadingSection({ test, onDone }: { test: MockTest; onDone: (r: SectionR
               <div className="tag">빈칸 단어 완성 · {got} / {blanks.length}</div>
               <WordsBlock text={s.text} prefix={prefix} ans={ans} review />
               <p className="muted small">밑줄 친 빨간 글자가 틀리거나 비운 곳이에요. 글자에 마우스를 올리면 내 답이 보여요.</p>
+              <ProblemCheck
+                target={() => quizTarget(s, 0)}
+                user={blanks.flatMap((p) => (p.kind === 'blank' ? [p.shown + (String(ans[`${prefix}b${p.n}`] ?? '') || '___')] : [])).join(', ')}
+                correct={got === blanks.length}
+                onCredit={() => test.mini && dropQuizMistake(s, 0)}
+              />
             </div>,
           )
         } else {
@@ -329,7 +337,7 @@ function ReadingSection({ test, onDone }: { test: MockTest; onDone: (r: SectionR
             t++
             num++
             if (test.mini) recordMiniQuiz(test.id, 'r', si, qi, picked)
-            return <ReviewQ key={qi} q={q} picked={picked} num={num} />
+            return <CheckedQ key={qi} set={s} qi={qi} picked={picked} num={num} onCredit={() => test.mini && dropQuizMistake(s, qi)} />
           })
           review.push(
             <div key={prefix} className="mock-rset">
@@ -504,7 +512,7 @@ function ListeningSection({ test, onDone }: { test: MockTest; onDone: (r: Sectio
           t++
           num++
           if (test.mini) recordMiniQuiz(test.id, 'l', si, qi, picked)
-          return <ReviewQ key={qi} q={q} picked={picked} num={num} />
+          return <CheckedQ key={qi} set={ss} qi={qi} picked={picked} num={num} onCredit={() => test.mini && dropQuizMistake(ss, qi)} />
         })
         review.push(
           <div key={p} className="mock-rset">
@@ -591,12 +599,6 @@ function ListeningSection({ test, onDone }: { test: MockTest; onDone: (r: Sectio
 
 /* ───────────────────────── 쓰기 ───────────────────────── */
 
-function buildAnswer(b: BuildItem) {
-  const mid = b.chunks.join(' ')
-  const after = /^[.?!]/.test(b.after) ? b.after : ' ' + b.after
-  return `${b.before ? b.before + ' ' : ''}${mid}${after}`
-}
-
 function BuildCard({ item, value, onChange, num }: { item: BuildItem; value: number[]; onChange: (v: number[]) => void; num: number }) {
   const chips = useMemo(
     () => shuffle([...item.chunks, ...(item.extra ? [item.extra] : [])].map((w, i) => ({ w, i }))),
@@ -635,6 +637,32 @@ function BuildCard({ item, value, onChange, num }: { item: BuildItem; value: num
         )}
       </div>
     </div>
+  )
+}
+
+/** 문장 만들기 결과 한 줄 + 문제 오류 확인 버튼 */
+function BuildResult({ item, ok: graded, user, onCredit }: { item: BuildItem; ok: boolean; user: string; onCredit: () => void }) {
+  const [ok, setOk] = useState(graded)
+  const [, redraw] = useState(0)
+  return (
+    <li className={`mock-rq ${ok ? 'ok' : 'no'}`}>
+      <div className="muted small">{item.context}</div>
+      <div>
+        {ok ? '⭕' : '❌'} <b>{buildAnswer(item)}</b>
+      </div>
+      {!ok && <div className="small bad-text">내 답: {user || '(비움)'}</div>}
+      <div className="muted small">{item.ko}</div>
+      <ProblemCheck
+        target={() => buildTarget(item)}
+        user={user}
+        correct={ok}
+        onCredit={() => {
+          setOk(true)
+          onCredit()
+        }}
+        onChange={() => redraw((n) => n + 1)}
+      />
+    </li>
   )
 }
 
@@ -714,14 +742,7 @@ function WritingSection({ test, onDone }: { test: MockTest; onDone: (r: SectionR
         <h3>문장 만들기 · {bc} / {w.build.length}</h3>
         <ol className="mock-review">
           {buildRes.map(({ b, ok, user }, k) => (
-            <li key={k} className={`mock-rq ${ok ? 'ok' : 'no'}`}>
-              <div className="muted small">{b.context}</div>
-              <div>
-                {ok ? '⭕' : '❌'} <b>{buildAnswer(b)}</b>
-              </div>
-              {!ok && <div className="small bad-text">내 답: {user ? `${b.before ?? ''} ${user} ${b.after}` : '(비움)'}</div>}
-              <div className="muted small">{b.ko}</div>
-            </li>
+            <BuildResult key={k} item={b} ok={ok} user={user ? `${b.before ?? ''} ${user} ${b.after}`.trim() : ''} onCredit={() => test.mini && dropBuildMistake(b)} />
           ))}
         </ol>
         <h3>이메일 ({countWords(email)}단어)</h3>
@@ -885,6 +906,7 @@ function SpeakingSection({ test, onDone }: { test: MockTest; onDone: (r: Section
                   <b>{l}</b> <span className="muted small">{r ? `${Math.round(r.acc * 100)}%` : '-'}</span>
                 </div>
                 <div className="small muted">내가 말한 것: {r?.said || '(인식 안 됨)'}</div>
+                <ProblemCheck target={() => repeatLineTarget(sp.repeat, k)} user={r?.said} correct={!!r && r.acc >= 0.8} />
               </li>
             )
           })}

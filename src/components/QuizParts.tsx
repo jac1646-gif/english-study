@@ -1,5 +1,8 @@
-import { useMemo } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { parseWords, type ListeningSet, type MC, type ReadingSet } from '../data/mockTests'
+import { quizTarget } from '../lib/problemFix'
+import { questionsOf } from '../lib/quiz'
+import { ProblemCheck } from './ProblemCheck'
 
 /** 모의고사와 리딩·긴 듣기 연습이 함께 쓰는 문제 조각들 */
 
@@ -23,8 +26,48 @@ export function Choices({ q, value, onPick, num }: { q: MC; value: number | unde
   )
 }
 
-export function ReviewQ({ q, picked, num }: { q: MC; picked: number | undefined; num: number }) {
-  const ok = picked === q.answer
+/** 채점된 질문 하나 + 문제 오류 확인 버튼. 고치면 고친 내용으로 바로 다시 보여 준다 */
+export function CheckedQ({
+  set,
+  qi,
+  picked,
+  num,
+  onCredit,
+  onChange,
+}: {
+  set: Exclude<ReadingSet, { kind: 'words' }> | ListeningSet
+  qi: number
+  picked: number | undefined
+  num: number
+  onCredit?: () => void
+  /** 지문까지 고쳤을 때 지문도 새로 그리도록 */
+  onChange?: () => void
+}) {
+  const q = questionsOf(set)[qi]
+  // 채점은 풀었을 때의 정답 기준. 나중에 정답을 고쳐도 맞힌 문제가 틀린 문제로 바뀌지 않는다
+  const [ok, setOk] = useState(picked === q.answer)
+  const [mine] = useState(picked == null ? undefined : q.options[picked])
+  const [, redraw] = useState(0)
+  return (
+    <ReviewQ q={q} ok={ok} mine={mine} picked={picked} num={num}>
+      <ProblemCheck
+        target={() => quizTarget(set, qi)}
+        user={mine}
+        correct={ok}
+        onCredit={() => {
+          setOk(true)
+          onCredit?.()
+        }}
+        onChange={() => {
+          redraw((n) => n + 1)
+          onChange?.()
+        }}
+      />
+    </ReviewQ>
+  )
+}
+
+function ReviewQ({ q, ok, picked, mine, num, children }: { q: MC; ok: boolean; picked: number | undefined; mine?: string; num: number; children?: ReactNode }) {
   return (
     <li className={`mock-rq ${ok ? 'ok' : 'no'}`}>
       <div>
@@ -38,11 +81,12 @@ export function ReviewQ({ q, picked, num }: { q: MC; picked: number | undefined;
           <>
             {' '}
             · 내 답{' '}
-            <span className="bad-text">{picked == null ? '안 고름' : `(${LETTERS[picked]}) ${q.options[picked]}`}</span>
+            <span className="bad-text">{picked == null ? '안 고름' : `(${LETTERS[picked]}) ${mine}`}</span>
           </>
         )}
       </div>
       <div className="muted small">{q.why}</div>
+      {children}
     </li>
   )
 }

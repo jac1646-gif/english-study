@@ -93,14 +93,14 @@ export function SpeakingPage({ initialTab }: { initialTab?: string }) {
 /** 상황 문장에 해당하는 문제 행 (seed에서 넣어 둔 것을 문장으로 찾는다) */
 async function scenarioItems(s: RepeatScenario): Promise<ListenItem[]> {
   const rows = await db.listening.where('type').equals('repeat').toArray()
-  const byText = new Map(rows.map((x) => [normText(x.text), x]))
+  const byText = new Map(rows.map((x) => [normText(x.orig ?? x.text), x]))
   return s.lines.flatMap((l) => byText.get(normText(l.en)) ?? [])
 }
 
 /** 상황마다 끝까지 해 본 횟수 */
 async function scenarioRuns(): Promise<Map<string, number>> {
   const rows = await db.listening.where('type').equals('repeat').toArray()
-  const seen = new Map(rows.map((x) => [normText(x.text), x.seen]))
+  const seen = new Map(rows.map((x) => [normText(x.orig ?? x.text), x.seen]))
   return new Map(REPEAT_SCENARIOS.map((s) => [s.title, Math.min(...s.lines.map((l) => seen.get(normText(l.en)) ?? 0))]))
 }
 
@@ -204,7 +204,8 @@ function RepeatSession({
   const timer = useStudyTimer(!done)
 
   async function next(ok: boolean, said: string, r: { matched: number; total: number } | null) {
-    const it = items[idx]
+    // 문제 오류 확인으로 방금 고쳤을 수 있으니 저장된 내용을 다시 읽는다
+    const it = (await db.listening.get(items[idx].id!)) ?? items[idx]
     await markListened(it, ok)
     if (!ok)
       await recordMistake({

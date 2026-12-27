@@ -26,6 +26,12 @@ npm run build   # dist/index.html 한 파일로 빌드
 - `src/ai/provider.ts` AI 인터페이스, `src/ai/gemini.ts` Gemini 구현. Claude로 바꾸려면 구현만 하나 추가.
 - `src/lib/srs.ts` 간격 반복, `src/lib/log.ts` 출석·학습 기록, `src/lib/stage.ts` 단계·루틴·졸업 조건.
 
+## 문제 오류 확인
+결과 화면마다 있는 '문제 오류 확인' 버튼(`src/components/ProblemCheck.tsx`)을 누르면 AI가 정답과 표현의 자연스러움을 검수하고(`auditProblem`), 잘못된 문제는 바로 고쳐 저장한다. 되돌리기도 된다.
+- 문제 종류마다 고칠 수 있는 내용·검사·저장 방법은 `src/lib/problemFix.ts`의 `...Target` 함수. 새 문제 유형을 만들면 여기에 하나 추가한다.
+- DB에 있는 문제(단어, 리스닝, 문장 만들기, 오답 노트)는 그 행을 고치고, 원래 문장은 `orig`에 남긴다.
+- 코드에 있는 문제(지문, 모의고사)는 고친 내용을 settings의 `quizFixes`에 두고 열 때 덮어쓴다. 그래서 고친 내용은 그 사용자에게만 보인다.
+
 ## 새 토플 유형 연습
 - 리스닝: 문장 받아쓰기(단어별 채점), 응답 고르기(Listen and Choose a Response)
 - 스피킹: 듣고 따라 말하기(브라우저 음성 인식으로 채점), AI 인터뷰(질문 4개, Gemini 평가)
