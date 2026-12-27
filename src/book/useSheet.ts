@@ -60,6 +60,14 @@ const reading = new Map<string, Promise<unknown>>()
 /** 미리 읽기는 단원마다 한 번만 해 본다 (실패하면 채점을 누를 때 다시 읽는다) */
 const tried = new Set<string>()
 
+/** AI에게 보낼 문제 쪽과 해설 쪽. 해설이 같은 쪽에 있으면 한 번만 보낸다 */
+export async function unitImages(doc: PDFDocumentProxy, u: BookUnit) {
+  const pages = pageRange(u.from, u.to)
+  const ans = pageRange(...u.ans).filter((p) => !pages.includes(p))
+  return { images: await pageImages(doc, [...pages, ...ans]), answers: ans.length }
+}
+export const hintOf = (u: BookUnit) => [unitHint(u), SPOT_HINTS[u.id]].filter(Boolean).join('\n')
+
 export function useSheet(doc: PDFDocumentProxy, page: number, unit: BookUnit | null, onGraded: (correct: number, total: number) => void): SheetApi | null {
   const key = unit?.id ?? `p${page}`
   const label = unit?.label ?? `책 ${page}쪽 문제`
@@ -115,14 +123,6 @@ export function useSheet(doc: PDFDocumentProxy, page: number, unit: BookUnit | n
     return `${list.length}문제 중 ${list.length - bad.length}개 ${unit?.open ? '좋아요' : '맞았어요'}.${bad.length && !unit?.open ? ` 틀린 ${bad.length}개는 오답 노트에 담았고 내일 복습에 나와요.` : ' 👏'}`
   }
 
-  /** AI에게 보낼 문제 쪽과 해설 쪽. 해설이 같은 쪽에 있으면 한 번만 보낸다 */
-  async function unitImages(u: BookUnit) {
-    const pages = pageRange(u.from, u.to)
-    const ans = pageRange(...u.ans).filter((p) => !pages.includes(p))
-    return { images: await pageImages(doc, [...pages, ...ans]), answers: ans.length }
-  }
-  const hintOf = (u: BookUnit) => [unitHint(u), SPOT_HINTS[u.id]].filter(Boolean).join('\n')
-
   /** 이 단원 정답표. 한 번 읽은 정답은 저장해 두고 다시 쓴다 */
   async function unitKey(u: BookUnit, need: number[], quiet = false): Promise<Record<number, KeyItem>> {
     const have = (await bookDb.keys.get(key))?.items ?? {}
@@ -133,7 +133,7 @@ export function useSheet(doc: PDFDocumentProxy, page: number, unit: BookUnit | n
         const spot = orderSpot(u.from, u.to, q)
         return spot ? { q, kind: 'order' as const, chips: spot[2].length } : { q, kind: !choice(q) ? ('blank' as const) : u.opts?.length === 2 ? ('pair' as const) : ('choice' as const) }
       })
-    const { images, answers } = await unitImages(u)
+    const { images, answers } = await unitImages(doc, u)
     const got = await readKey(images, answers, ask, hintOf(u), quiet)
     for (const q of Object.keys(got).map(Number)) {
       const spot = orderSpot(u.from, u.to, q)
@@ -163,7 +163,7 @@ export function useSheet(doc: PDFDocumentProxy, page: number, unit: BookUnit | n
       const mine = Object.fromEntries(todo.map((q) => [q, sheet!.answers[q]]))
       if (unit?.free) {
         // 해석이나 메모는 글자로 견줄 수 없어서 AI가 뜻을 보고 판단한다
-        const { images, answers } = await unitImages(unit)
+        const { images, answers } = await unitImages(doc, unit)
         for (const x of await gradeSheet(images, answers, mine, hintOf(unit))) results[x.q] = { ok: x.ok, answer: x.answer, why: x.why }
       } else if (unit) {
         const ahead = reading.get(key)
