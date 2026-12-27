@@ -121,7 +121,7 @@ export default function App() {
   let page
   switch (loc.route) {
     case 'learn':
-      page = <LearnPage key={key} />
+      page = <LearnPage key={key} more={Number(loc.query.get('more')) || 0} />
       break
     case 'test':
       page = (
