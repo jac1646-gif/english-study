@@ -46,6 +46,7 @@ npm run build   # dist/index.html 한 파일로 빌드
 - 내 책(`#/book`): 가지고 있는 교재 PDF·음성을 그 브라우저에 저장해 여는 화면. `src/book/`(별도 IndexedDB `english-study-book`, 드라이브 연결 시 필기는 `backup.ts`, 파일은 `bookDrive.ts`로 내 드라이브 앱 폴더에 백업), 쪽·문제 번호 안내표 `src/data/bookIndex.ts`(책 내용은 없음)
   - 쪽 맞추기 `src/book/bookMap.ts`: 안내표와 좌표는 562쪽 스캔본 기준이고, 쪽이 더 있거나 빠진 같은 스캔본은 쪽의 밝기 무늬(`src/data/bookPrints.ts`)를 견줘 번호를 맞춤
   - 책 위에서 풀기: 보기·빈칸·단어 카드·글 칸 자리 좌표 `src/data/bookSpots.ts`, 쪽 위 단추 `SpotLayer.tsx`, 답안지 상태와 채점 `useSheet.ts`(정답은 해설 쪽을 AI가 읽어 `keys` 표에 저장해 두고 다시 씀. 해석·메모는 AI가 뜻을 보고 채점, 이메일·토론 글은 첨삭)
+- 책 진도·출석(`#/bookplan`): `src/book/plan.ts`. 책을 설명 쪽과 문제로 나눠 걸리는 시간을 어림하고, 책 전체를 30·60·90번으로 나눈 것이 하루 분량(기본 60). 끝낸 것은 책 DB의 `steps`, 날마다의 시간과 분량은 `days`에 둔다. 책을 보는 동안 `useBookTracker.ts`가 저절로 적는다. 루틴과 사이트 출석 규칙에는 영향을 주지 않는다.
 - 응답·문장·상황별 따라 말하기·토론·시험 표현: `src/data/toefl2026.ts` (`seedToefl2026IfNeeded`)
 - 지문 문제의 오답은 `quizKey`(지문 id + 질문 번호)로 저장하고, 복습 때 지문이나 소리와 함께 그 문제만 다시 낸다(`src/lib/quiz.ts`).
   이미 배포한 지문의 id와 질문 순서는 바꾸지 않는다.

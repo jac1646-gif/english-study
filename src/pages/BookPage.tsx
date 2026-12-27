@@ -12,6 +12,7 @@ import { SheetTab } from '../book/SheetTab'
 import { SolveBar } from '../book/SolveBar'
 import { hasSpots, SpotLayer } from '../book/SpotLayer'
 import { AskTab, NoteTab, WordTab } from '../book/SideTabs'
+import { useBookTracker } from '../book/useBookTracker'
 import { useSheet } from '../book/useSheet'
 import { bookChapters, printedPage, unitAt } from '../data/bookIndex'
 import { pageArea, type Box } from '../data/bookSpots'
@@ -235,6 +236,7 @@ function Reader({ doc, initialPage, reopen }: { doc: PDFDocumentProxy; initialPa
   const api = apiOf(sheetPage)
 
   const timer = useStudyTimer()
+  const today = useBookTracker(shown, total, timer)
   useEffect(() => {
     keep(LAST, page)
     log.current.first = Math.min(log.current.first, page)
@@ -396,6 +398,11 @@ function Reader({ doc, initialPage, reopen }: { doc: PDFDocumentProxy; initialPa
         <span className="bk-where muted small">
           {[chapter && `${chapter.group} ${chapter.label}`, printed && `책 ${printed}`].filter(Boolean).join(' · ')}
         </span>
+        {today && (
+          <a className={`bk-today ${today.full ? 'full' : ''}`} href="#/bookplan" title="책 진도·출석 보기">
+            {today.full ? '오늘 분량 끝 ✓' : `오늘 분량 ${today.pct}%`}
+          </a>
+        )}
         <span className="bk-tools">
           <button className={`btn small-btn ${panel === 'index' ? '' : 'ghost'}`} onClick={() => setPanel(panel === 'index' ? 'none' : 'index')}>
             바로가기

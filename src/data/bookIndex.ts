@@ -52,7 +52,8 @@ const example = (id: string, form: SheetForm, rows: Row[], extra: Partial<BookUn
 
 const PAIR = { opts: ['앞', '뒤'] }
 
-const UNITS: BookUnit[] = [
+/** 562쪽 스캔본 쪽 번호 그대로인 표 (진도 계산용) */
+export const UNITS: BookUnit[] = [
   // 기초 단원
   ...quiz('choice', '단어 완성', 1, 13, 13, 3, 397, 397, PAIR),
   ...quiz('choice', '단어 완성', 2, 15, 15, 10, 397, 397, PAIR),
@@ -234,7 +235,7 @@ interface Chapter {
   items: { label: string; page: number }[]
 }
 /** 바로가기 (처음 쪽) */
-const CHAPTERS: Chapter[] = [
+export const CHAPTERS: Chapter[] = [
   { group: '시작', items: [{ label: '시험 안내', page: 3 }, { label: '학습 계획표', page: 7 }] },
   {
     group: '📖 읽기',
@@ -305,6 +306,9 @@ export const bookChapters = (): Chapter[] => fit().chapters
 
 /** 해설이 문제와 다른 쪽에 있는지 */
 export const answersApart = (u: BookUnit) => u.ans[0] > u.to
+
+/** 읽을 내용이 없는 쪽 (영역 표지, 모의고사 안내, 메모장). 진도에서 뺀다 */
+export const SKIP_PAGES = new Set([8, 9, 84, 85, 176, 177, 228, 229, 282, 283, 284, 295, 306, 315, 323, 330, 338, 339, 340, 351, 362, 371, 379, 386, 394])
 
 /** AI에게 이 단원의 어느 문제를 볼지 알려 주는 말 */
 export function unitHint(u: BookUnit): string {

@@ -77,6 +77,27 @@ export interface KeyItem {
   why?: string
 }
 
+/** 책에서 끝낸 것 하나. 다시 풀기로 답을 지워도 진도는 남는다 */
+export interface StepDone {
+  /** 설명 쪽은 'p12', 문제는 '단원id#번호' (쪽은 562쪽 스캔본 기준). '_start'는 기록을 시작했다는 표시 */
+  key: string
+  /** 끝낸 날. 진도 기록이 생기기 전에 했거나 직접 표시한 것은 빈 글자 */
+  date: string
+  /** '이미 했어요'로 직접 표시한 것 */
+  manual?: 1
+}
+
+/** 날마다 책을 공부한 시간과 그날의 분량 */
+export interface BookDay {
+  date: string
+  sec: number
+  /** 그날 분량 (분) */
+  goal?: number
+  /** 그날 하기로 한 것 (StepDone.key) */
+  plan?: string[]
+  pace?: number
+}
+
 class BookDB extends Dexie {
   files!: Table<BookFile, string>
   tracks!: Table<Track, number>
@@ -84,6 +105,8 @@ class BookDB extends Dexie {
   sheets!: Table<Sheet, string>
   scripts!: Table<{ key: string; parts: ScriptPart[] }, string>
   keys!: Table<{ key: string; items: Record<number, KeyItem> }, string>
+  steps!: Table<StepDone, string>
+  days!: Table<BookDay, string>
   constructor() {
     super('english-study-book')
     this.version(1).stores({ files: 'key', tracks: '++id, name', pages: 'page, marked', sheets: 'key', scripts: 'key' })
@@ -95,6 +118,7 @@ class BookDB extends Dexie {
       })
     })
     this.version(3).stores({ keys: 'key' })
+    this.version(4).stores({ steps: 'key, date', days: 'date' })
   }
 }
 

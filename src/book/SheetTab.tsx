@@ -8,6 +8,7 @@ import { FeedbackView } from '../pages/WritingPage'
 import type { Sheet } from './bookDb'
 import { answerName, isPicked, optionNames, orderSpot, pickedChips } from './grade'
 import { pageImages, pageRange } from './pdf'
+import { addStep, stepKey } from './plan'
 import { countWords } from './SolveBar'
 import type { SheetApi } from './useSheet'
 
@@ -293,7 +294,9 @@ function Speak({ doc, unit, sheet, goPage }: SheetProps & { sheet: Sheet }) {
     const r = await job.current?.stop()
     job.current = null
     setPhase('idle')
-    if (r) setRecs((x) => ({ ...x, [q]: r }))
+    if (!r) return
+    setRecs((x) => ({ ...x, [q]: r }))
+    if (unit) void addStep(stepKey(unit.id, q))
   }
   async function review() {
     setBusy(true)
