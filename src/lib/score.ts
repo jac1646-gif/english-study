@@ -1,6 +1,7 @@
 import { db, type Day, type Session } from '../db/db'
 import { addDays, today, ymd } from './date'
 import { isAttended, keepsStreak } from './log'
+import { hasNewWords, progressOf, todayRoutine } from './routine'
 import { getSettings } from './settings'
 
 /**
@@ -11,7 +12,7 @@ export const SCORE_RULES = {
   attend: 10, // 출석한 날
   per5min: 1, // 공부 시간 5분마다
   timeCap: 24, // 하루 공부 시간 점수 최대 (2시간)
-  step: 5, // 루틴 한 칸 끝낼 때마다
+  step: 5, // 루틴 한 칸 끝낼 때마다 (하루 최대 5칸)
   allClear: 20, // 루틴 다 끝낸 날 보너스
   streakPer: 2, // 연속 출석 하루마다
   streakCap: 20, // 연속 출석 보너스 최대
@@ -23,7 +24,8 @@ export interface DayScore {
   time: number
   routine: number
   steps: number
-  allClear: number
+  /** 그날 루틴의 칸 수 */
+  stepTotal: number
   streak: number
   streakDays: number
   total: number
@@ -39,9 +41,13 @@ export interface ScoreSummary {
   sums: { attend: number; time: number; routine: number; streak: number }
 }
 
-const ROUTINE_STEPS = 5
+/** 점수를 주는 루틴 칸 수 (하루 최대) */
+export const SCORED_STEPS = 5
+/** 전부 끝낸 보너스를 받으려면 루틴이 이만큼은 돼야 한다 */
+export const ALL_CLEAR_MIN = 4
 
-function stepsDone(date: string, day: Day | undefined, ss: Session[], newWords: number, dailyNewWords: number, hasKey: boolean): number {
+/** 루틴을 맞춤으로 바꾸기 전 날짜의 규칙 (다섯 칸 고정) */
+function legacySteps(day: Day | undefined, ss: Session[], newWords: number, dailyNewWords: number, hasKey: boolean): number {
   const has = (a: Session['activity']) => ss.some((s) => s.activity === a)
   let n = 0
   if (day?.reviewDone === 1) n++
@@ -49,9 +55,11 @@ function stepsDone(date: string, day: Day | undefined, ss: Session[], newWords: 
   if (has('dictation') && has('listening')) n++
   if (has('repeat') && has('conversation')) n++
   if (has('sentence') && (has('writing') || !hasKey)) n++
-  void date
   return n
 }
+
+const routinePoints = (steps: number, of: number) =>
+  Math.min(SCORED_STEPS, steps) * SCORE_RULES.step + (steps >= of && of >= ALL_CLEAR_MIN ? SCORE_RULES.allClear : 0)
 
 export async function computeScores(): Promise<ScoreSummary> {
   const [days, sessions, words, settings] = await Promise.all([
@@ -60,6 +68,8 @@ export async function computeScores(): Promise<ScoreSummary> {
     db.words.where('introducedAt').above(0).toArray(),
     getSettings(),
   ])
+  const [plan, fresh] = await Promise.all([todayRoutine(), hasNewWords(settings.stage)])
+  const mocks = sessions.filter((s) => s.activity === 'mock')
   const dayMap = new Map(days.map((d) => [d.date, d]))
   const byDate = new Map<string, Session[]>()
   for (const s of sessions) byDate.set(s.date, [...(byDate.get(s.date) ?? []), s])
@@ -87,15 +97,21 @@ export async function computeScores(): Promise<ScoreSummary> {
   const R = SCORE_RULES
   const out: DayScore[] = dates.map((date) => {
     const day = dayMap.get(date)
-    const steps = stepsDone(date, day, byDate.get(date) ?? [], wordsByDate.get(date) ?? 0, settings.dailyNewWords, !!settings.geminiKey)
+    const ss = byDate.get(date) ?? []
+    const newWords = wordsByDate.get(date) ?? 0
+    const old = legacySteps(day, ss, newWords, settings.dailyNewWords, !!settings.geminiKey)
+    const keys = date === t ? plan.keys : day?.routine
+    const input = { day, sessions: ss, mocks: mocks.filter((s) => s.date <= date), newWords, dailyNewWords: settings.dailyNewWords, hasNewWords: fresh }
+    const steps = keys ? keys.filter((k) => progressOf(k, input).done).length : old
+    const stepTotal = keys ? keys.length : SCORED_STEPS
     const attended = isAttended(day)
     const attend = attended ? R.attend : 0
     const time = Math.min(R.timeCap, Math.floor((day?.studySec ?? 0) / 300) * R.per5min)
-    const allClear = steps >= ROUTINE_STEPS ? R.allClear : 0
-    const routine = steps * R.step + allClear
+    // 바꾸기 전 규칙으로 이미 받은 점수가 줄지 않게 큰 쪽을 준다
+    const routine = Math.max(routinePoints(steps, stepTotal), routinePoints(old, SCORED_STEPS))
     const streakDays = attended ? streakAt.get(date) ?? 0 : 0
     const streak = attended ? Math.min(R.streakCap, streakDays * R.streakPer) : 0
-    return { date, attend, time, routine, steps, allClear, streak, streakDays, total: attend + time + routine + streak }
+    return { date, attend, time, routine, steps, stepTotal, streak, streakDays, total: attend + time + routine + streak }
   })
 
   const weekFrom = addDays(t, -6)

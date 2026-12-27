@@ -99,6 +99,23 @@ export interface Session {
   payload?: unknown
 }
 
+/** 오늘의 루틴에 넣을 수 있는 항목 (lib/routine.ts) */
+export type RoutineKey =
+  | 'review'
+  | 'words'
+  | 'readWords'
+  | 'readDaily'
+  | 'readAcademic'
+  | 'dictation'
+  | 'response'
+  | 'talk'
+  | 'repeat'
+  | 'interview'
+  | 'sentence'
+  | 'compose'
+  | 'discussion'
+  | 'mini'
+
 export interface Day {
   date: string // YYYY-MM-DD (PK)
   studySec: number
@@ -106,6 +123,8 @@ export interface Day {
   restPass: 0 | 1
   /** 오늘 복습에서 푼 문제 수 (20문제 = 루틴 1세트) */
   reviewCount?: number
+  /** 이날의 루틴 구성 (공부를 시작하거나 직접 고르면 저장) */
+  routine?: RoutineKey[]
 }
 
 /** 리스닝 문제 (받아쓰기 문장 / 응답 고르기) */

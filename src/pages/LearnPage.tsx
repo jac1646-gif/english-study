@@ -8,7 +8,7 @@ import { speak } from '../lib/speech'
 import { useStudyTimer } from '../lib/useStudyTimer'
 import { markIntroduced, todaysNewWordBatch } from '../lib/words'
 
-export function LearnPage() {
+export function LearnPage({ more = 0 }: { more?: number }) {
   const [words, setWords] = useState<Word[] | null>(null)
   const [i, setI] = useState(0)
   const [aiMsg, setAiMsg] = useState<string | null>(null)
@@ -18,7 +18,7 @@ export function LearnPage() {
 
   useEffect(() => {
     ;(async () => {
-      const batch = await todaysNewWordBatch()
+      const batch = await todaysNewWordBatch(more)
       setWords(batch)
       const s = await getSettings()
       const missing = batch.filter((w) => !w.example)
@@ -37,7 +37,7 @@ export function LearnPage() {
         setAiMsg('설정에서 Gemini API 키를 넣으면 단어마다 AI 예문이 붙어요.')
       }
     })()
-  }, [])
+  }, [more])
 
   const w = words?.[i]
   useEffect(() => {

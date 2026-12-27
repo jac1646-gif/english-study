@@ -208,6 +208,14 @@ input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--blue); c
 .routine li:nth-child(3) .r-num { background: var(--sky); }
 .routine li:nth-child(4) .r-num { background: var(--orange); }
 .routine li:nth-child(5) .r-num { background: var(--purple); color: #fff; }
+.routine li:nth-child(n+6) .r-num { background: #ffd3e6; }
+.r-tag { display: inline-block; font-size: 12px; font-weight: 800; padding: 1px 9px; border-radius: 99px; background: #ffe1d3; border: 1.5px solid var(--ink); margin-left: 4px; }
+.routine-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.routine-edit { border: 1.5px solid var(--ink); border-radius: 14px; background: #fffbea; padding: 16px; margin: 4px 0 16px; }
+.routine-edit .re-group { display: grid; grid-template-columns: 76px 1fr; gap: 10px; align-items: center; margin-bottom: 10px; }
+.card .routine-edit .chips { margin: 0; }
+.routine-edit .chip.pick { background: #fff; padding: 8px 14px; }
+.routine-edit .chip.pick.on { background: var(--btn-yellow); }
 .routine li.done { background: var(--good-soft); }
 .routine li.soon { background: transparent; border-style: dashed; opacity: .75; }
 .r-num {
@@ -215,7 +223,8 @@ input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--blue); c
   font-family: var(--display); font-size: 18px; flex-shrink: 0; box-shadow: 2px 2px 0 var(--ink);
 }
 .routine li.done .r-num { background: var(--green) !important; }
-.r-body { flex: 1; }
+.r-body { flex: 1; min-width: 0; }
+.r-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .r-title { font-weight: 800; font-size: 16px; }
 
 .grad { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 16px; }

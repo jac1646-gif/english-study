@@ -1,5 +1,6 @@
 import { db, type Activity, type Day } from '../db/db'
 import { addDays, parseYmd, today, ymd } from './date'
+import { freezeRoutine, REVIEW_SET } from './routine'
 
 /** 출석 인정: 오늘의 복습 완료 또는 30분 이상 공부 */
 export const ATTEND_MIN_SEC = 30 * 60
@@ -20,9 +21,6 @@ export async function addStudyTime(sec: number, date = today()): Promise<void> {
     await db.days.put(d)
   })
 }
-
-/** 복습 1세트 = 20문제. 이만큼 풀면 루틴의 복습 칸이 채워진다 */
-export const REVIEW_SET = 20
 
 /** 복습 한 문제를 풀 때마다 호출. 20문제가 되면 오늘 복습 완료로 표시. 오늘 푼 수를 돌려준다 */
 export async function countReview(date = today()): Promise<number> {
@@ -53,7 +51,9 @@ export async function logSession(s: {
   summary?: string
   payload?: unknown
 }): Promise<void> {
-  await db.sessions.add({ ...s, date: ymd(new Date(s.startedAt)) })
+  const date = ymd(new Date(s.startedAt))
+  await db.sessions.add({ ...s, date })
+  await freezeRoutine(date)
 }
 
 export function isAttended(d?: Day): boolean {
@@ -108,4 +108,4 @@ export function monthGrid(year: number, month: number): (string | null)[] {
   return cells
 }
 
-export { parseYmd }
+export { parseYmd, REVIEW_SET }

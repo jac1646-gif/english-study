@@ -1,12 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from '../db/db'
+import { db, type RoutineKey } from '../db/db'
 import { go } from '../App'
 import { formatKoDate, formatMinutes, today } from '../lib/date'
-import { ATTEND_MIN_SEC, computeStreak, isAttended, REVIEW_SET } from '../lib/log'
-import { setSetting, useSettings } from '../lib/settings'
+import { ATTEND_MIN_SEC, computeStreak, isAttended } from '../lib/log'
+import { hasNewWords, linkFor, progressOf, ROUTINE_ITEMS, routineItem, todayRoutine } from '../lib/routine'
+import { getSettings, setSetting, useSettings } from '../lib/settings'
 import { dueMistakes } from '../lib/srs'
-import { graduationStatus, routineFor, STAGE_NAME } from '../lib/stage'
+import { graduationStatus, STAGE_NAME } from '../lib/stage'
 import { wordsIntroducedToday } from '../lib/words'
+import { RoutineCard } from '../components/RoutineCard'
 import { NavIcon } from '../components/NavIcon'
 import { Reveal } from '../components/Reveal'
 import { useEffect } from 'react'
@@ -22,7 +24,9 @@ export function HomePage() {
   const due = useLiveQuery(dueMistakes)
   const learnedToday = useLiveQuery(wordsIntroducedToday)
   const todaySessions = useLiveQuery(() => db.sessions.where('date').equals(t).toArray(), [t])
-  const testsToday = todaySessions?.filter((s) => s.activity === 'test').length
+  const mocks = useLiveQuery(() => db.sessions.where('activity').equals('mock').toArray())
+  const plan = useLiveQuery(todayRoutine)
+  const fresh = useLiveQuery(async () => hasNewWords((await getSettings()).stage))
   const grad = useLiveQuery(
     () => (settings ? graduationStatus(settings.stage) : Promise.resolve([])),
     [settings?.stage],
@@ -36,12 +40,11 @@ export function HomePage() {
       pushScore({ total: score.total, week: score.week, streak: score.today.streakDays }).catch(() => {})
   }, [score?.total, score?.week, nick])
 
-  if (!settings || !allDays || !due || !learnedToday || !todaySessions) return null
+  if (!settings || !allDays || !due || !learnedToday || !todaySessions || !mocks || !plan || fresh == null) return null
 
   const streak = computeStreak(new Map(allDays.map((d) => [d.date, d])))
   const studySec = day?.studySec ?? 0
   const attended = isAttended(day)
-  const steps = routineFor(settings.stage)
 
   async function jumpToIntermediate() {
     const ok = confirm(
@@ -56,71 +59,25 @@ export function HomePage() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const reviewDone = day?.reviewDone === 1
-  const wordsDone = learnedToday.length >= settings.dailyNewWords && (testsToday ?? 0) > 0
-
-  function status(key: string): { text: string; done: boolean } {
-    if (key === 'review') {
-      if (reviewDone) return { text: due!.length ? `완료 · 더 풀 수 있는 오답 ${due!.length}개` : '완료', done: true }
-      if (due!.length === 0) return { text: '오늘 복습할 오답이 없어요', done: true }
-      const n = day?.reviewCount ?? 0
-      return { text: `오늘 ${n} / ${Math.min(REVIEW_SET, n + due!.length)}문제 · 남은 오답 ${due!.length}개`, done: false }
-    }
-    if (key === 'words') {
-      if (wordsDone) return { text: '완료', done: true }
-      if (learnedToday!.length >= settings!.dailyNewWords)
-        return { text: '단어 학습 완료 · 테스트 남음', done: false }
-      return {
-        text: `새 단어 ${learnedToday!.length} / ${settings!.dailyNewWords}`,
-        done: false,
-      }
-    }
-    if (key === 'dictation') {
-      const d = todaySessions!.some((s) => s.activity === 'dictation')
-      const r = todaySessions!.some((s) => s.activity === 'listening')
-      if (d && r) return { text: '완료', done: true }
-      if (d) return { text: '받아쓰기 완료 · 응답 고르기 남음', done: false }
-      if (r) return { text: '응답 고르기 완료 · 받아쓰기 남음', done: false }
-      return { text: '받아쓰기 10문장 + 응답 고르기 8문제', done: false }
-    }
-    if (key === 'conversation') {
-      const r = todaySessions!.some((s) => s.activity === 'repeat')
-      const iv = todaySessions!.some((s) => s.activity === 'conversation')
-      if (r && iv) return { text: '완료', done: true }
-      if (r) return { text: '따라 말하기 완료 · AI 인터뷰 남음', done: false }
-      if (iv) return { text: '인터뷰 완료 · 따라 말하기 남음', done: false }
-      return { text: '따라 말하기 7문장 + AI 인터뷰 질문 4개', done: false }
-    }
-    if (key === 'writing') {
-      const b = todaySessions!.some((s) => s.activity === 'sentence')
-      const w = todaySessions!.some((s) => s.activity === 'writing')
-      const needAi = !!settings!.geminiKey
-      if (b && (w || !needAi)) return { text: needAi ? '완료' : '완료 (첨삭은 Gemini 키가 있어야 해요)', done: true }
-      if (b) return { text: '문장 만들기 완료 · 이메일/일기 첨삭 남음', done: false }
-      if (w) return { text: '첨삭 완료 · 문장 만들기 남음', done: false }
-      return { text: needAi ? '문장 만들기 10문제 + 이메일/일기 한 편' : '문장 만들기 10문제', done: false }
-    }
-    return { text: '준비 중 (다음 단계에서 추가)', done: false }
+  const items = plan.keys.map(routineItem)
+  const progress = {
+    day,
+    sessions: todaySessions,
+    mocks,
+    newWords: learnedToday.length,
+    dailyNewWords: settings.dailyNewWords,
+    hasNewWords: fresh,
+    due: due.length,
   }
+  const isDone = (k: RoutineKey) => progressOf(k, progress).done
+  const start = (k: RoutineKey) => go(...linkFor(k, progress))
 
-  function start(key: string) {
-    if (key === 'review') go('review')
-    else if (key === 'words') {
-      if (learnedToday!.length >= settings!.dailyNewWords) go('test', { set: 'today' })
-      else go('learn')
-    } else if (key === 'dictation') {
-      const d = todaySessions!.some((s) => s.activity === 'dictation')
-      go('listening', d ? { tab: 'response' } : undefined)
-    } else if (key === 'conversation') {
-      const r = todaySessions!.some((s) => s.activity === 'repeat')
-      go('speaking', r ? { tab: 'interview' } : undefined)
-    } else if (key === 'writing') {
-      const b = todaySessions!.some((s) => s.activity === 'sentence')
-      go('writing', b ? { tab: 'compose' } : undefined)
-    }
-  }
-
-  const next = steps.find((s) => s.ready && !status(s.key).done)
+  const next = items.find((s) => !isDone(s.key))
+  const minutesLeft = items.filter((s) => !isDone(s.key)).reduce((a, s) => a + s.minutes, 0)
+  // 루틴을 다 끝낸 날: 루틴에 없던 것 중 가장 도움이 될 연습
+  const bonus = ROUTINE_ITEMS.filter((x) => x.skill !== 'base' && !plan.keys.includes(x.key) && !isDone(x.key) && (settings.geminiKey || !x.needsAi)).sort(
+    (x, y) => plan.advice.get(y.key)!.priority - plan.advice.get(x.key)!.priority,
+  )[0]
 
   return (
     <div className="page home">
@@ -130,7 +87,7 @@ export function HomePage() {
         <div className="hero-top">
           <span className="pill yellow">{formatKoDate(t)}</span>
           <span className="pill">
-            {STAGE_NAME[settings.stage]} 단계 · 약 {steps.reduce((a, s) => a + s.minutes, 0)}분
+            {STAGE_NAME[settings.stage]} 단계 · {next ? `남은 루틴 약 ${minutesLeft}분` : '오늘 루틴 완료'}
           </span>
         </div>
         <span className="sparkle" style={{ left: '46%', top: 70 }}>✦</span>
@@ -142,11 +99,16 @@ export function HomePage() {
           ROUTINE
         </div>
         <p className="hero-sub">
-          {next ? `다음 할 일: ${next.title}` : '오늘 할 수 있는 루틴을 다 끝냈어요! 🎉'}
+          {next ? `다음 할 일: ${next.title}` : `오늘 루틴을 다 끝냈어요! 🎉${bonus ? ' 더 하고 싶다면 이걸 추천해요.' : ''}`}
         </p>
         {next && (
           <button className="btn big" onClick={() => start(next.key)}>
             {next.title} 시작 →
+          </button>
+        )}
+        {!next && bonus && (
+          <button className="btn big" onClick={() => start(bonus.key)}>
+            {bonus.title} 더 하기 →
           </button>
         )}
       </section>
@@ -189,34 +151,7 @@ export function HomePage() {
       </div>
       </div>
 
-      <Reveal as="section" range={0.35} className="card window">
-        <h2>오늘의 루틴</h2>
-        <ol className="routine">
-          {steps.map((s, i) => {
-            const st = status(s.key)
-            return (
-              <Reveal as="li" range={0.22} shift={30} key={s.key} className={`${st.done ? 'done' : ''} ${s.ready ? '' : 'soon'}`}>
-                <span className="r-num">{st.done ? '✓' : i + 1}</span>
-                <div className="r-body">
-                  <div className="r-title">
-                    {s.title} <span className="muted">{s.minutes}분</span>
-                  </div>
-                  <div className="muted small">{st.text}</div>
-                </div>
-                {s.ready && !st.done && (
-                  <button className="btn ghost" onClick={() => start(s.key)}>
-                    시작
-                  </button>
-                )}
-              </Reveal>
-            )
-          })}
-        </ol>
-        <p className="muted small">
-          복습을 먼저 하고 새 학습을 하는 순서예요. 3~5번은 새 토플 유형(리스닝 · 스피킹 · 라이팅)
-          연습이에요. AI 첨삭·인터뷰 평가는 설정에 Gemini 키가 있어야 해요.
-        </p>
-      </Reveal>
+      <RoutineCard plan={plan} progress={progress} hasKey={!!settings.geminiKey} />
 
       <Reveal as="section" range={0.35} className="card window orange">
         <h2>2026 새 토플 더 연습하기</h2>

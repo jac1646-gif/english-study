@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, type Stage } from '../db/db'
+import { db, type RoutineKey, type Stage } from '../db/db'
 import { DEFAULT_GEMINI_MODEL, GeminiProvider } from '../ai/gemini'
 import { AIError, type AIProvider } from '../ai/provider'
 
@@ -8,6 +8,8 @@ export interface AppSettings {
   geminiModel: string
   stage: Stage
   dailyNewWords: number
+  /** 매일 쓰기로 직접 고른 루틴. 없으면 맞춤 추천 */
+  routineFixed?: RoutineKey[]
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {

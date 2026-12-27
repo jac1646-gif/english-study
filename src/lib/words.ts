@@ -16,10 +16,11 @@ export async function wordsIntroducedToday(): Promise<Word[]> {
  * 오늘의 새 단어 묶음. 이미 오늘 시작한 단어 + 부족하면 다음 새 단어로 채움.
  * (아직 introducedAt을 기록하지 않음. 카드를 볼 때 기록)
  */
-export async function todaysNewWordBatch(): Promise<Word[]> {
+export async function todaysNewWordBatch(more = 0): Promise<Word[]> {
   const s = await getSettings()
-  const started = await wordsIntroducedToday()
-  const need = Math.max(0, s.dailyNewWords - started.length)
+  // more: 오늘 분량을 끝낸 뒤 새 단어만 그만큼 더
+  const started = more ? [] : await wordsIntroducedToday()
+  const need = more || Math.max(0, s.dailyNewWords - started.length)
   if (need === 0) return started
   const fresh = (await db.words.where('status').equals('new').sortBy('createdAt'))
     .filter((w) => w.stage <= s.stage)

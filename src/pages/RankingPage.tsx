@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { formatKoDate } from '../lib/date'
-import { computeScores, SCORE_RULES } from '../lib/score'
+import { ALL_CLEAR_MIN, computeScores, SCORED_STEPS, SCORE_RULES } from '../lib/score'
 import {
   checkNickname,
   fetchLeaderboard,
@@ -187,13 +187,14 @@ export function RankingPage() {
             <b>공부 시간</b> 5분마다 +{R.per5min}점 <span className="muted small">(하루 최대 {R.timeCap}점)</span>
           </li>
           <li>
-            <b>루틴</b> 한 칸 끝낼 때마다 +{R.step}점, 5칸 모두 끝내면 보너스 +{R.allClear}점
+            <b>루틴</b> 한 칸 끝낼 때마다 +{R.step}점 <span className="muted small">(하루 최대 {SCORED_STEPS}칸)</span>, 오늘 루틴을 모두 끝내면 보너스 +{R.allClear}점{' '}
+            <span className="muted small">(루틴이 {ALL_CLEAR_MIN}칸 이상일 때)</span>
           </li>
           <li>
             <b>연속 출석</b> 연속 일수 × {R.streakPer}점 <span className="muted small">(하루 최대 {R.streakCap}점)</span>
           </li>
         </ul>
-        <p className="muted small">하루 최대 {R.attend + R.timeCap + 5 * R.step + R.allClear + R.streakCap}점. 점수는 내 학습 기록으로 매번 다시 계산돼요.</p>
+        <p className="muted small">하루 최대 {R.attend + R.timeCap + SCORED_STEPS * R.step + R.allClear + R.streakCap}점. 점수는 내 학습 기록으로 매번 다시 계산돼요.</p>
       </section>
 
       <section className="card window blue">
@@ -216,7 +217,7 @@ export function RankingPage() {
                 <td>{d.attend}</td>
                 <td>{d.time}</td>
                 <td>
-                  {d.routine} <span className="muted small">({d.steps}/5)</span>
+                  {d.routine} <span className="muted small">({d.steps}/{d.stepTotal})</span>
                 </td>
                 <td>{d.streak}</td>
                 <td>

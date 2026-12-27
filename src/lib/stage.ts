@@ -11,32 +11,6 @@ export const STAGE_NAME: Record<Stage, string> = {
   4: '고득점·유학 준비',
 }
 
-export interface RoutineStep {
-  key: 'review' | 'words' | 'dictation' | 'conversation' | 'writing'
-  title: string
-  minutes: number
-  ready: boolean
-}
-
-/** 단계별 하루 루틴 (약 90분). 사이트가 정해준다. */
-export function routineFor(stage: Stage): RoutineStep[] {
-  const base: Record<Stage, number[]> = {
-    // 복습, 단어, 받아쓰기, 회화, 작문
-    1: [15, 20, 20, 20, 15],
-    2: [15, 15, 20, 25, 15],
-    3: [15, 15, 20, 20, 20],
-    4: [10, 10, 20, 25, 25],
-  }
-  const m = base[stage]
-  return [
-    { key: 'review', title: '오늘의 복습', minutes: m[0], ready: true },
-    { key: 'words', title: '토플 어휘 + 동의어 테스트', minutes: m[1], ready: true },
-    { key: 'dictation', title: '리스닝: 받아쓰기 · 응답 고르기', minutes: m[2], ready: true },
-    { key: 'conversation', title: '스피킹: 듣고 따라 말하기 · AI 인터뷰', minutes: m[3], ready: true },
-    { key: 'writing', title: '라이팅: 문장 만들기 · 이메일 첨삭', minutes: m[4], ready: true },
-  ]
-}
-
 export interface GradCondition {
   label: string
   current: number | null // 0~1, null = 아직 측정 불가
