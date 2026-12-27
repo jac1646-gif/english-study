@@ -4,6 +4,8 @@ import type { ListenItem } from '../db/db'
 import { type DictationResult } from '../lib/dictation'
 import { speak, type Accent } from '../lib/speech'
 import { sttSupported } from '../lib/stt'
+import { listenTarget } from '../lib/problemFix'
+import { ProblemCheck } from './ProblemCheck'
 
 /** 통과 기준: 단어 80% 이상 인식 */
 export const REPEAT_PASS = 0.8
@@ -92,9 +94,12 @@ export function RepeatCard({
           {sc.err && <div className="bad-text small">{sc.err}</div>}
           {sc.last && !recording && !sc.checking && <AttemptView a={sc.last} pass={REPEAT_PASS} />}
           {finished && !sc.checking && (
-            <button className="btn" onClick={() => onDone(passed, best!.said, best!.r)}>
-              다음 →
-            </button>
+            <>
+              <button className="btn" onClick={() => onDone(passed, best!.said, best!.r)}>
+                다음 →
+              </button>
+              <ProblemCheck target={() => listenTarget(item)} user={best!.said} correct={passed} />
+            </>
           )}
         </>
       ) : (
@@ -116,6 +121,7 @@ export function RepeatCard({
               어려웠어요
             </button>
           </div>
+          {showText && <ProblemCheck target={() => listenTarget(item)} correct />}
         </div>
       )}
     </div>

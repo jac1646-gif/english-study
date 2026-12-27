@@ -9,6 +9,8 @@ import { sttSupported } from '../lib/stt'
 import { AttemptView, CheckingNote, useSpeakCheck, type Attempt } from './SpeakCheck'
 import { sentenceParts, swappedOk } from '../lib/writing'
 import { REPEAT_PASS } from './RepeatCard'
+import { mistakeTarget } from '../lib/problemFix'
+import { ProblemCheck } from './ProblemCheck'
 
 type Step = { en: string; ko: string }
 type Mode = 'order' | 'speak' | 'type'
@@ -53,6 +55,8 @@ export function RecallCard({
   const [steps, setSteps] = useState<Step[] | null>(null)
   const [si, setSi] = useState(0)
   const [results, setResults] = useState<{ ok: boolean; user: string }[]>([])
+  /** 문제 확인에서 내 답도 맞다고 나옴 */
+  const [credit, setCredit] = useState(false)
   const [modeOverride, setModeOverride] = useState<Mode | null>(null)
   const model = m.category === MODEL_CATEGORY
   const writing = m.kind === 'writing'
@@ -96,7 +100,7 @@ export function RecallCard({
   }
   function next() {
     if (last) {
-      onDone(finalOk, results.map((r) => r.user).join(' / '))
+      onDone(finalOk || credit, results.map((r) => r.user).join(' / '))
       return
     }
     setModeOverride(null)
@@ -166,6 +170,14 @@ export function RecallCard({
           <button className="btn" onClick={next} autoFocus>
             {last ? '다음 →' : '다음 문장 →'}
           </button>
+          {last && (
+            <ProblemCheck
+              target={() => mistakeTarget(m)}
+              user={results.map((r) => r.user).join(' ')}
+              correct={finalOk}
+              onCredit={() => setCredit(true)}
+            />
+          )}
         </div>
       )}
     </div>

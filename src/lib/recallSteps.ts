@@ -7,6 +7,9 @@ export type Step = { en: string; ko: string }
 /** 복습 카드 하나의 문장별 영어·한국어. 진행 중인 번역은 함께 기다린다 */
 const pending = new Map<number, Promise<Step[] | null>>()
 
+/** 정답을 고치면 전에 만든 해석은 버린다 */
+export const forgetSteps = (id: number) => pending.delete(id)
+
 /** AI 없이 바로 알 수 있는 해석 (따라 말하기 기본 문장 등) */
 export function knownSteps(m: Mistake, li?: ListenItem): Step[] | null {
   if (m.steps?.length) return m.steps

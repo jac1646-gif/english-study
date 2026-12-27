@@ -122,6 +122,8 @@ export interface ListenItem {
   answer?: string
   distractors?: string[]
   why?: string
+  /** 문제 오류 확인으로 고쳤으면 원래 영어 (기본 문제와 같은 문제인지 찾을 때) */
+  orig?: string
   source: 'core' | 'ai'
   /** 난이도 단계 (없으면 기초=1, 중급=2) */
   level?: 1 | 2
@@ -142,6 +144,8 @@ export interface SentenceItem {
   ko: string
   /** 헷갈리게 섞는 필요 없는 단어 */
   extra?: string
+  /** 문제 오류 확인으로 고쳤으면 원래 정답 문장 */
+  orig?: string
   source: 'core' | 'ai'
   /** 난이도 단계 (없으면 기초=1, 중급=2) */
   level?: 1 | 2

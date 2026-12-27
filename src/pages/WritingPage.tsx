@@ -136,7 +136,8 @@ function BuildSession({
   const timer = useStudyTimer(!done)
 
   async function next(ok: boolean, user: string) {
-    const it = items[idx]
+    // 문제 오류 확인으로 방금 고쳤을 수 있으니 저장된 내용을 다시 읽는다
+    const it = (await db.sentences.get(items[idx].id!)) ?? items[idx]
     await markSentence(it, ok)
     if (!ok)
       await recordMistake({

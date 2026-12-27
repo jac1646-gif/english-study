@@ -4,6 +4,7 @@
  */
 import { db } from '../db/db'
 import { bookDb } from '../book/bookDb'
+import { loadProblemFixes } from './problemFix'
 
 /** 기기마다 따로 두는 설정 (백업에 넣지 않고, 복원해도 그대로 둔다) */
 const LOCAL_ONLY = new Set(['geminiKey'])
@@ -85,6 +86,7 @@ export async function restoreBackup(data: BackupData): Promise<void> {
       await db.settings.bulkPut(data.settings.filter((r) => !LOCAL_ONLY.has(r.key)))
       if (keep.length) await db.settings.bulkPut(keep)
     })
+    await loadProblemFixes()
     // 책 필기가 없던 예전 백업이면 지금 필기를 그대로 둔다
     const book = data.book
     if (book) {

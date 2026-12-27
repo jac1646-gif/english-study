@@ -14,7 +14,8 @@ const sentenceKey = (x: Pick<SentenceItem, 'answer'>) => normText(x.answer)
 
 /** 이미 있는 문장(같은 유형)은 빼고 리스닝·따라 말하기 문제를 넣는다. 넣은 개수를 돌려준다 */
 export async function addNewListening(rows: ListenItem[]): Promise<number> {
-  const have = new Set((await db.listening.toArray()).map(listenKey))
+  // 고친 문제는 원래 문장으로도 기억해서, 고치기 전 문제가 다시 들어오지 않게 한다
+  const have = new Set((await db.listening.toArray()).flatMap((x) => [listenKey(x), listenKey({ type: x.type, text: x.orig ?? x.text })]))
   const fresh = rows.filter((r) => {
     const k = listenKey(r)
     if (have.has(k)) return false
@@ -27,7 +28,7 @@ export async function addNewListening(rows: ListenItem[]): Promise<number> {
 
 /** 이미 있는 정답 문장은 빼고 문장 만들기 문제를 넣는다 */
 export async function addNewSentences(rows: SentenceItem[]): Promise<number> {
-  const have = new Set((await db.sentences.toArray()).map(sentenceKey))
+  const have = new Set((await db.sentences.toArray()).flatMap((x) => [sentenceKey(x), normText(x.orig ?? x.answer)]))
   const fresh = rows.filter((r) => {
     const k = sentenceKey(r)
     if (have.has(k)) return false

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Choices, DailyText, ReviewQ, WordsBlock, setLines } from './QuizParts'
+import { CheckedQ, Choices, DailyText, WordsBlock, setLines } from './QuizParts'
+import { ProblemCheck } from './ProblemCheck'
+import { quizTarget } from '../lib/problemFix'
 import { blanksOf, isListening, questionsOf, sameLetters, WORDS_PASS, type QuizSet } from '../lib/quiz'
 import { speak, speakSeq } from '../lib/speech'
 
@@ -10,6 +12,8 @@ export interface QuizResult {
   typed: string[]
   correct: number
   total: number
+  /** 채점할 때 맞은 질문 번호 */
+  right: number[]
   /** 복습 통과 여부 (질문은 모두 정답, 단어 완성은 10개 중 8개 이상) */
   ok: boolean
 }
@@ -33,6 +37,9 @@ export function QuizPanel({
   const blanks = set.kind === 'words' ? blanksOf(set.text) : []
   const [ans, setAns] = useState<Record<string, string | number>>({})
   const [result, setResult] = useState<QuizResult | null>(null)
+  /** 문제 확인에서 내 답도 맞다고 나온 질문 (단어 완성 문단은 -1) */
+  const [credit, setCredit] = useState<Set<number>>(new Set())
+  const [, redraw] = useState(0)
   const [heard, setHeard] = useState(!isListening(set))
   const top = useRef<HTMLDivElement>(null)
 
@@ -41,13 +48,22 @@ export function QuizPanel({
   function check() {
     const picked = all.map((_, i) => ans[`q${i}`] as number | undefined)
     const typed = blanks.map((b) => String(ans[`b${b.n}`] ?? ''))
-    const correct =
-      set.kind === 'words'
-        ? blanks.filter((b, i) => sameLetters(typed[i], b.missing)).length
-        : shown.filter((i) => picked[i] === all[i].answer).length
+    const right = shown.filter((i) => picked[i] === all[i].answer)
+    const correct = set.kind === 'words' ? blanks.filter((b, i) => sameLetters(typed[i], b.missing)).length : right.length
     const total = set.kind === 'words' ? blanks.length : shown.length
-    setResult({ picked, typed, correct, total, ok: set.kind === 'words' ? correct >= total * WORDS_PASS : correct === total })
+    setResult({ picked, typed, right, correct, total, ok: set.kind === 'words' ? correct >= total * WORDS_PASS : correct === total })
     top.current?.scrollIntoView({ block: 'start' })
+  }
+
+  /** 문제를 고치면서 정답이 바뀌어도, 맞힌 문제와 인정된 답은 그대로 맞은 것으로 넘긴다 */
+  function finish(r: QuizResult) {
+    if (set.kind === 'words') return onDone(credit.has(-1) ? { ...r, ok: true } : r)
+    const now = questionsOf(set)
+    const right = (i: number) => r.right.includes(i) || credit.has(i)
+    // 틀린 문제의 정답이 고친 뒤 내가 고른 번호로 바뀌었으면 그것도 맞은 것
+    const picked = r.picked.map((p, i) => (right(i) ? now[i].answer : p))
+    const correct = shown.filter((i) => picked[i] === now[i].answer).length
+    onDone({ ...r, picked, correct, ok: correct === r.total })
   }
 
   const wrongBlanks = result ? blanks.filter((b, i) => !sameLetters(result.typed[i], b.missing)) : []
@@ -81,6 +97,15 @@ export function QuizPanel({
               ))}
             </div>
           )}
+          {result && (
+            <ProblemCheck
+              target={() => quizTarget(set, 0)}
+              user={blanks.map((b) => b.shown + (String(ans[`b${b.n}`] ?? '') || '___')).join(', ')}
+              correct={result.ok}
+              onCredit={() => setCredit((c) => new Set(c).add(-1))}
+              onChange={() => redraw((n) => n + 1)}
+            />
+          )}
         </>
       )}
 
@@ -97,7 +122,7 @@ export function QuizPanel({
             )}
           </div>
           <div className="mock-right">
-            <Questions item={item} shown={shown} ans={ans} setAns={setAns} result={result} />
+            <Questions item={item} shown={shown} ans={ans} setAns={setAns} result={result} onCredit={(i) => setCredit((c) => new Set(c).add(i))} onChange={() => redraw((n) => n + 1)} />
           </div>
         </div>
       )}
@@ -118,7 +143,7 @@ export function QuizPanel({
             </details>
           ) : null}
           {heard ? (
-            <Questions item={item} shown={shown} ans={ans} setAns={setAns} result={result} />
+            <Questions item={item} shown={shown} ans={ans} setAns={setAns} result={result} onCredit={(i) => setCredit((c) => new Set(c).add(i))} onChange={() => redraw((n) => n + 1)} />
           ) : (
             <p className="muted">다 들으면 문제가 나와요. 들으면서 누가, 무엇을, 왜를 짧게 메모해 보세요.</p>
           )}
@@ -140,7 +165,7 @@ export function QuizPanel({
 
       <div className="row">
         {result ? (
-          <button className="btn big" onClick={() => onDone(result)}>
+          <button className="btn big" onClick={() => finish(result)}>
             다음 →
           </button>
         ) : (
@@ -159,22 +184,28 @@ function Questions({
   ans,
   setAns,
   result,
+  onCredit,
+  onChange,
 }: {
   item: QuizSet
   shown: number[]
   ans: Record<string, string | number>
   setAns: (f: (a: Record<string, string | number>) => Record<string, string | number>) => void
   result: QuizResult | null
+  onCredit: (qi: number) => void
+  onChange: () => void
 }) {
   const qs = questionsOf(item.set)
-  if (result)
+  if (result && item.set.kind !== 'words') {
+    const set = item.set
     return (
       <ol className="mock-review">
         {shown.map((i, k) => (
-          <ReviewQ key={i} q={qs[i]} picked={result.picked[i]} num={k + 1} />
+          <CheckedQ key={i} set={set} qi={i} picked={result.picked[i]} num={k + 1} onCredit={() => onCredit(i)} onChange={onChange} />
         ))}
       </ol>
     )
+  }
   return (
     <>
       {shown.map((i, k) => (

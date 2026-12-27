@@ -277,7 +277,8 @@ function Session({
   }
 
   async function next(ok: boolean, user: string, w?: { matched: number; total: number }) {
-    const it = items[idx]
+    // 문제 오류 확인으로 방금 고쳤을 수 있으니 저장된 내용을 다시 읽는다
+    const it = (await db.listening.get(items[idx].id!)) ?? items[idx]
     await markListened(it, ok)
     if (!ok)
       await recordMistake(

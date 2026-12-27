@@ -1084,3 +1084,8 @@ a.btn { text-decoration: none; }
   .bk .bk-spots .bk-write:focus:not([readonly]) { font-size: 16px !important; min-height: 64px; z-index: 6; box-shadow: 0 6px 18px rgba(28, 27, 58, .25); }
   .bk .bk-spots .bk-write.essay:focus { left: 13% !important; width: 76% !important; top: auto !important; bottom: var(--bottom); height: 45% !important; }
 }
+
+/* 문제 오류 확인 */
+.problem-check { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 6px; max-width: 100%; }
+.problem-result { display: flex; flex-direction: column; gap: 6px; background: #fff; border: 1.5px solid var(--ink); border-radius: 12px; padding: 12px 14px; max-width: 100%; }
+.problem-diff { border-left: 3px solid var(--ink); padding-left: 10px; overflow-wrap: anywhere; }

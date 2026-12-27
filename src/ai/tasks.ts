@@ -1,6 +1,7 @@
 import { db, type Word } from '../db/db'
 import { getProvider, getSettings } from '../lib/settings'
-import { generateJson, type Media } from './provider'
+import { AIError, generateJson, type Media } from './provider'
+import type { Fields, ProblemTarget } from '../lib/problemFix'
 import { addNewListening, addNewSentences } from '../lib/dedupe'
 
 const SYSTEM =
@@ -465,4 +466,72 @@ JSON 형식: {"items":[{"i":0,"sentences":[{"en":"...","ko":"..."}]}]}`,
     const list = (it?.sentences ?? []).filter((s) => s && s.en && s.ko).map((s) => ({ en: String(s.en).trim(), ko: String(s.ko).trim() }))
     return list.length ? list : null
   })
+}
+
+export interface ProblemAudit {
+  /** 학생 답도 맞는 답인지 */
+  userOk: boolean
+  reason: string
+  /** 고친 내용 (고칠 것이 없으면 null) */
+  next: Fields | null
+}
+
+/** 문제 검수: 정답이 맞는지, 원어민이 실제로 쓰는 표현인지 확인하고 잘못됐으면 고친 문제를 돌려준다 */
+export async function auditProblem(t: ProblemTarget, user: string | undefined, correct: boolean): Promise<ProblemAudit> {
+  const p = await getProvider()
+  const L = await level()
+  const prompt = `너는 영어 교재를 검수하는 미국인 원어민 편집자야. ${L.name} 학생이 아래 문제가 이상하다고 확인을 부탁했어. 꼼꼼히 검수해 줘.
+
+문제 유형: ${t.kind}
+${t.context ? `${t.context}\n` : ''}${t.passage ? `지문:\n"""\n${t.passage}\n"""\n` : ''}고칠 수 있는 내용(JSON):
+${JSON.stringify(t.current)}
+학생의 답: ${user?.trim() || '(없음)'} (${correct ? '맞음으로 채점됨' : '틀림으로 채점됨'})
+
+검수 순서:
+1. 적힌 정답을 믿지 말고 문제를 직접 풀어 봐. 정답이 정말 맞는지, 다른 답도 맞을 수 있는지 확인해.
+2. 영어가 **미국 원어민이 그 상황에서 실제로 쓰는 말**인지 확인해. 문법은 맞아도 번역투이거나 아무도 그렇게 말하지 않으면 잘못된 문제야.
+3. 한국어 뜻·해석·해설이 영어와 맞는지 확인해.
+
+판단:
+- 문제가 멀쩡하면 솔직하게 ok=true. 취향 차이나 "이렇게도 말할 수 있다" 정도로는 고치지 마.
+- 정답이 틀렸거나, 정답이 여러 개이거나, 부자연스럽거나, 해석·해설이 틀렸으면 ok=false로 하고 바르게 고쳐. 필요한 만큼만 고치고, 묻는 내용과 난이도는 지켜. 고친 문장을 원어민이 정말 그렇게 말할지 한 번 더 확인해.
+- fixed: ok=false일 때 위 JSON과 **같은 키를 모두** 넣은 전체 내용 (안 고친 키는 그대로 복사). 한 곳을 고치면 해석·해설도 거기에 맞춰.
+${t.rules}
+${t.passage ? '- edits: 지문에서 고칠 부분만 {"from":"지문에 있는 글자 그대로","to":"고친 글"}. from은 지문에 딱 한 번 나오는 길이로. 고칠 게 없으면 빈 배열.\n' : ''}- userOk: 학생의 답이 문법도 맞고 자연스러우며 이 문제의 답으로 인정할 만하면 true. 애매하면 false.
+- reason: 무엇이 왜 잘못됐는지(또는 왜 괜찮은지) 학생에게 한국어 존댓말 1~3문장.
+
+JSON 형식: {"ok":false,"userOk":false,"reason":"...","fixed":{...}${t.passage ? ',"edits":[{"from":"...","to":"..."}]' : ''}}`
+
+  let problem = ''
+  for (let i = 0; i < 2; i++) {
+    const out = await generateJson<{ ok?: boolean; userOk?: boolean; reason?: string; fixed?: Record<string, unknown> | null; edits?: { from?: string; to?: string }[] }>(
+      p,
+      problem ? `${prompt}\n\n앞서 준 답은 이 이유로 쓸 수 없었어: ${problem}. 이 점을 지켜서 다시 답해 줘.` : prompt,
+      SYSTEM,
+      { label: '문제에 오류가 있는지 확인하는 중' },
+    )
+    const base = { userOk: out.userOk === true, reason: String(out.reason ?? '') }
+    if (out.ok === true) return { ...base, next: null }
+
+    const next: Fields = { ...t.current }
+    for (const [k, old] of Object.entries(t.current)) {
+      const v = out.fixed?.[k]
+      if (Array.isArray(old) ? Array.isArray(v) : typeof v === 'string') next[k] = Array.isArray(v) ? v.map(String) : String(v)
+    }
+    problem = ''
+    if (t.passage) {
+      let text = t.passage
+      for (const e of out.edits ?? []) {
+        if (!e?.from || typeof e.to !== 'string' || e.from === e.to) continue
+        if (text.split(e.from).length !== 2) problem = `edits의 from "${e.from}"이 지문에 딱 한 번 나오지 않음`
+        else text = text.replace(e.from, () => e.to!)
+      }
+      next.passage = text
+    }
+    problem ||= t.validate(next) ?? ''
+    const same = JSON.stringify(next) === JSON.stringify({ ...t.current, ...(t.passage ? { passage: t.passage } : {}) })
+    if (!problem && same) problem = 'ok=false인데 고친 내용이 원래와 똑같음'
+    if (!problem) return { ...base, next }
+  }
+  throw new AIError('AI가 고친 문제가 형식에 맞지 않아 원래 문제를 그대로 뒀어요. 다시 눌러 보세요.')
 }

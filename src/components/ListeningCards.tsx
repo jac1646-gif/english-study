@@ -3,6 +3,8 @@ import type { ListenItem } from '../db/db'
 import { gradeDictation, type DictationResult } from '../lib/dictation'
 import { shuffle } from '../lib/questions'
 import { speak, type Accent } from '../lib/speech'
+import { listenTarget } from '../lib/problemFix'
+import { ProblemCheck } from './ProblemCheck'
 
 const ACCENT_LABEL: Record<Accent, string> = { US: '🇺🇸 미국 발음', UK: '🇬🇧 영국 발음' }
 
@@ -135,6 +137,7 @@ export function DictationCard({
               다음 →
             </button>
           </div>
+          <ProblemCheck key={item.id} target={() => listenTarget(item)} user={input} correct={ok} />
         </div>
       )}
     </div>
@@ -157,10 +160,13 @@ export function ResponseCard({
 }) {
   const choices = useMemo(() => shuffle([item.answer!, ...(item.distractors ?? [])]), [item])
   const [picked, setPicked] = useState<string | null>(null)
+  /** 문제 확인에서 내 답도 맞다고 나옴 */
+  const [credit, setCredit] = useState(false)
   const nextRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     setPicked(null)
+    setCredit(false)
     const t = setTimeout(() => speak(item.text, 0.9, accent), 300)
     return () => clearTimeout(t)
   }, [item, accent])
@@ -217,9 +223,10 @@ export function ResponseCard({
           </div>
           <div className="muted">{item.ko}</div>
           {item.why && <div>💡 {item.why}</div>}
-          <button ref={nextRef} className="btn" onClick={() => onDone(ok, picked)}>
+          <button ref={nextRef} className="btn" onClick={() => onDone(ok || credit, picked)}>
             다음 →
           </button>
+          <ProblemCheck key={item.id} target={() => listenTarget(item)} user={picked} correct={ok} onCredit={() => setCredit(true)} />
         </div>
       )}
     </div>

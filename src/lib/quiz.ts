@@ -123,14 +123,14 @@ export async function recordMiniQuiz(testId: string, sec: 'r' | 'l', setIdx: num
 /** 문장 만들기 오답은 연습과 같은 카드로 복습하도록 문제 행을 만들어 가리킨다 (푼 문제로 표시해 연습엔 다시 안 나옴) */
 export async function recordMiniSentence(s: { context: string; answer: string; ko: string; extra?: string }, ok: boolean, user: string): Promise<void> {
   if (ok) return
-  const same = await db.sentences.filter((x) => normText(x.answer) === normText(s.answer)).first()
+  const same = await db.sentences.filter((x) => [x.answer, x.orig ?? ''].some((a) => normText(a) === normText(s.answer))).first()
   const refId = same?.id ?? (await db.sentences.add({ ...s, level: levelFor((await getSettings()).stage), source: 'core', seen: 1, correct: 0, lastSeenAt: Date.now(), createdAt: Date.now() }))
   await recordMistake({ kind: 'sentence', refId: refId as number, prompt: s.context, answer: s.answer, userAnswer: user, note: s.ko, category: '어순' })
 }
 
 export async function recordMiniRepeat(text: string, ko: string, ok: boolean, said: string): Promise<void> {
   if (ok) return
-  const same = await db.listening.filter((x) => x.type === 'repeat' && normText(x.text) === normText(text)).first()
+  const same = await db.listening.filter((x) => x.type === 'repeat' && [x.text, x.orig ?? ''].some((a) => normText(a) === normText(text))).first()
   const refId = same?.id ?? (await db.listening.add({ type: 'repeat', text, ko, level: levelFor((await getSettings()).stage), source: 'core', seen: 1, correct: 0, lastSeenAt: Date.now(), createdAt: Date.now() }))
   await recordMistake({ kind: 'repeat', refId: refId as number, prompt: text, answer: text, userAnswer: said, note: ko, category: '발음' })
 }

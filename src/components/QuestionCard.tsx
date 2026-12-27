@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { sameAnswer, speak } from '../lib/speech'
+import { wordTarget } from '../lib/problemFix'
+import { ProblemCheck } from './ProblemCheck'
 import { synonymsOf, TEST_LABEL, type Question } from '../lib/questions'
 
 interface Props {
@@ -21,6 +23,8 @@ export function QuestionCard({ q, onDone, onSkip, index, total }: Props) {
   const [spelled, setSpelled] = useState<string | null>(null)
   const [spellOk, setSpellOk] = useState(true)
   const [meaningPick, setMeaningPick] = useState<string | null>(null)
+  /** 문제 확인에서 내 답도 맞다고 나옴 */
+  const [credit, setCredit] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const nextRef = useRef<HTMLButtonElement>(null)
 
@@ -31,6 +35,7 @@ export function QuestionCard({ q, onDone, onSkip, index, total }: Props) {
     setSpelled(null)
     setSpellOk(true)
     setMeaningPick(null)
+    setCredit(false)
     if (q.type === 'listen') setTimeout(() => speak(q.word.word, 0.8), 250)
     setTimeout(() => inputRef.current?.focus(), 50)
   }, [q])
@@ -235,10 +240,17 @@ export function QuestionCard({ q, onDone, onSkip, index, total }: Props) {
           <button
             ref={nextRef}
             className="btn"
-            onClick={() => onDone(result.correct, result.user)}
+            onClick={() => onDone(result.correct || credit, result.user)}
           >
             다음 →
           </button>
+          <ProblemCheck
+            key={`${q.word.id}-${q.type}`}
+            target={() => wordTarget(q)}
+            user={result.user}
+            correct={result.correct}
+            onCredit={() => setCredit(true)}
+          />
         </div>
       )}
     </div>

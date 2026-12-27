@@ -5,6 +5,8 @@ import { sameAnswer, speak } from '../lib/speech'
 import { sameWords, sentenceParts, swappedOk } from '../lib/writing'
 import { judgeSentence } from '../ai/tasks'
 import { getSettings } from '../lib/settings'
+import { sentenceTarget } from '../lib/problemFix'
+import { ProblemCheck } from './ProblemCheck'
 
 /** 문장 만들기 한 문제: 단어 카드를 눌러 순서대로 놓는다 */
 export function BuildSentenceCard({
@@ -30,6 +32,8 @@ export function BuildSentenceCard({
   /** 틀렸을 때 AI가 알려 준 이유 */
   const [why, setWhy] = useState<string | null>(null)
   const [judging, setJudging] = useState(false)
+  /** 문제 확인에서 내 답도 맞다고 나옴 */
+  const [credit, setCredit] = useState(false)
   const nextRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
@@ -37,6 +41,7 @@ export function BuildSentenceCard({
     setResult(null)
     setAlt(null)
     setWhy(null)
+    setCredit(false)
   }, [item])
 
   useEffect(() => {
@@ -154,9 +159,10 @@ export function BuildSentenceCard({
           </div>
           <div className="muted">{item.ko}</div>
           {item.extra && <div className="muted small">필요 없는 단어: {item.extra}</div>}
-          <button ref={nextRef} className="btn" onClick={() => onDone(result, user)}>
+          <button ref={nextRef} className="btn" onClick={() => onDone(result || credit, user)}>
             다음 →
           </button>
+          <ProblemCheck key={item.id} target={() => sentenceTarget(item)} user={user} correct={result} onCredit={() => setCredit(true)} />
         </div>
       )}
     </div>
