@@ -5,6 +5,7 @@ import { BuildSentenceCard } from '../components/BuildSentenceCard'
 import { ProblemCheck } from '../components/ProblemCheck'
 import { mistakeTarget } from '../lib/problemFix'
 import { RecallCard } from '../components/RecallCard'
+import { WritingGradeNote } from '../components/WritingGradeNote'
 import { RepeatCard } from '../components/RepeatCard'
 import { prefetchSteps } from '../lib/recallSteps'
 import { DictationCard, ResponseCard } from '../components/ListeningCards'
@@ -16,7 +17,7 @@ import { QuestionCard } from '../components/QuestionCard'
 import { formatKoDate, today } from '../lib/date'
 import { countReview, logSession, markReviewDone, REVIEW_SET } from '../lib/log'
 import { canAsk, makeQuestion, TEST_LABEL, type Question } from '../lib/questions'
-import { sameAnswer } from '../lib/speech'
+import { gradeWriting, type WritingGrade } from '../lib/gradeWriting'
 import { dueMistakes, GRADUATE_STREAK, MODEL_CATEGORY, recordMistake, reviewResult } from '../lib/srs'
 import { useStudyTimer } from '../lib/useStudyTimer'
 
@@ -238,12 +239,32 @@ function quizAnswer(quiz: { item: QuizSet; part: number | 'w' }, r: QuizResult):
   return picked == null ? '' : questionsOf(quiz.item.set)[quiz.part].options[picked]
 }
 
-/** 회화·작문·받아쓰기 오답: 내가 쓴 틀린 문장을 보고 고쳐 쓰기 */
+/** 작문 오답: 내가 쓴 틀린 문장을 보고 고쳐 쓰면 자동으로 채점한다 */
 function RewriteCard({ m, onDone }: { m: Mistake; onDone: (ok: boolean, u: string) => void }) {
   const [input, setInput] = useState('')
-  const [shown, setShown] = useState(false)
-  const auto = shown && sameAnswer(input, m.answer)
+  const [grade, setGrade] = useState<WritingGrade | null>(null)
+  const [busy, setBusy] = useState(false)
+  /** 내 답도 맞는 답이라 정답으로 바꿈 */
+  const [credit, setCredit] = useState(false)
   const model = m.category === MODEL_CATEGORY
+  /** 틀린 문장을 고치는 문제인지 (아니면 질문이나 상황에 답하는 문제) */
+  const rewrite = !model && (m.kind === 'writing' || m.kind === 'conversation')
+  const ok = !!grade?.ok || credit
+
+  async function check() {
+    if (busy || !input.trim()) return
+    setBusy(true)
+    setGrade(
+      await gradeWriting({
+        answer: m.answer,
+        user: input,
+        note: m.note,
+        ...(rewrite ? { wrong: m.prompt } : { question: m.prompt }),
+      }),
+    )
+    setBusy(false)
+  }
+
   return (
     <div className="card question window pink">
       {model ? (
@@ -260,29 +281,32 @@ function RewriteCard({ m, onDone }: { m: Mistake; onDone: (ok: boolean, u: strin
       )}
       <textarea
         value={input}
+        disabled={busy || !!grade}
         onChange={(e) => setInput(e.target.value)}
         rows={model ? 5 : 3}
         placeholder={model ? '영어로 답을 써 보세요' : '바르게 고쳐 써 보세요'}
       />
-      {!shown ? (
-        <button className="btn" onClick={() => setShown(true)}>
-          정답 보기
-        </button>
+      {!grade ? (
+        <div className="row">
+          <button className="btn" onClick={check} disabled={busy || !input.trim()}>
+            {busy ? '채점하는 중…' : '채점하기'}
+          </button>
+          <button className="btn ghost" onClick={() => setGrade({ ok: false })} disabled={busy}>
+            모르겠어요
+          </button>
+        </div>
       ) : (
-        <div className="feedback">
+        <div className={`feedback ${ok ? 'ok' : 'no'}`}>
+          <b>{ok ? '정답이에요! 🎉' : '아쉬워요 😢'}</b>
+          {!credit && <WritingGradeNote g={grade} onRetry={check} onCredit={() => setCredit(true)} />}
           <div>
             {model ? '모범 답변' : '고친 문장'}: <b>{m.answer}</b>
           </div>
           {m.note && <div className="muted note-text">{m.note}</div>}
-          <div className="row">
-            <button className="btn" onClick={() => onDone(true, input)}>
-              {auto ? '정확히 맞았어요' : '맞았어요'}
-            </button>
-            <button className="btn ghost" onClick={() => onDone(false, input)}>
-              틀렸어요
-            </button>
-          </div>
-          <ProblemCheck target={() => mistakeTarget(m)} user={input} correct={auto} />
+          <button className="btn" onClick={() => onDone(ok, input)} disabled={busy} autoFocus>
+            다음 →
+          </button>
+          <ProblemCheck target={() => mistakeTarget(m)} user={input} correct={ok} onCredit={() => setCredit(true)} />
         </div>
       )}
     </div>

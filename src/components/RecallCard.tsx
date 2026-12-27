@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { type ListenItem, type Mistake } from '../db/db'
 import { stepsFor } from '../lib/recallSteps'
 import { gradeDictation, type DictationResult } from '../lib/dictation'
+import { gradeWriting, type WritingGrade } from '../lib/gradeWriting'
 import { shuffle } from '../lib/questions'
 import { sameAnswer, speak } from '../lib/speech'
 import { MODEL_CATEGORY } from '../lib/srs'
 import { sttSupported } from '../lib/stt'
 import { AttemptView, CheckingNote, useSpeakCheck, type Attempt } from './SpeakCheck'
 import { sentenceParts, swappedOk } from '../lib/writing'
+import { WritingGradeNote } from './WritingGradeNote'
 import { REPEAT_PASS } from './RepeatCard'
 import { mistakeTarget } from '../lib/problemFix'
 import { ProblemCheck } from './ProblemCheck'
@@ -145,7 +147,7 @@ export function RecallCard({
       <Hints key={`h${si}`} m={m} en={step.en} model={model} open={!step.ko} />
 
       {mode === 'order' && <OrderStep key={`o${si}`} en={step.en} locked={answered} onResult={report} />}
-      {mode === 'type' && <TypeStep key={`t${si}`} en={step.en} locked={answered} onResult={report} />}
+      {mode === 'type' && <TypeStep key={`t${si}`} en={step.en} ko={step.ko} locked={answered} onResult={report} />}
       {mode === 'speak' && (
         <SpeakStep key={`s${si}`} en={step.en} locked={answered} onResult={report} onSwitch={() => setModeOverride('type')} />
       )}
@@ -275,18 +277,24 @@ function Diff({ r }: { r: DictationResult }) {
   )
 }
 
-function TypeStep({ en, locked, onResult }: { en: string; locked: boolean; onResult: (ok: boolean, user: string) => void }) {
+function TypeStep({ en, ko, locked, onResult }: { en: string; ko: string; locked: boolean; onResult: (ok: boolean, user: string) => void }) {
   const [input, setInput] = useState('')
-  const [miss, setMiss] = useState<DictationResult | null>(null)
+  const [busy, setBusy] = useState(false)
+  /** 정답과 다르게 썼을 때의 채점 결과 */
+  const [grade, setGrade] = useState<WritingGrade | null>(null)
   const ref = useRef<HTMLInputElement>(null)
   useEffect(() => ref.current?.focus(), [])
 
-  function check() {
-    if (!input.trim()) return
+  async function check() {
+    if (!input.trim() || busy) return
     const r = gradeDictation(en, input)
-    const ok = sameAnswer(input, en) || (r.accuracy >= 0.85 && r.extra.length <= 1)
-    if (ok) onResult(true, input)
-    else setMiss(r)
+    if (sameAnswer(input, en) || (r.accuracy >= 0.85 && r.extra.length <= 1)) return onResult(true, input)
+    // 표현이 다르면 뜻이 같은 맞는 문장인지 AI가 채점한다
+    setBusy(true)
+    const g = await gradeWriting({ answer: en, ko, user: input })
+    setBusy(false)
+    setGrade(g)
+    if (!g.textOnly) onResult(g.ok, input)
   }
 
   return (
@@ -295,32 +303,34 @@ function TypeStep({ en, locked, onResult }: { en: string; locked: boolean; onRes
       <input
         ref={ref}
         value={input}
-        disabled={locked}
+        disabled={locked || busy || !!grade}
         onChange={(e) => setInput(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && !miss && check()}
+        onKeyDown={(e) => e.key === 'Enter' && !grade && check()}
         placeholder="영어로 써 보세요"
       />
-      {!locked && !miss && (
+      {!locked && !grade && (
         <div className="row">
-          <button className="btn" onClick={check} disabled={!input.trim()}>
-            확인하기
+          <button className="btn" onClick={check} disabled={busy || !input.trim()}>
+            {busy ? '채점하는 중…' : '확인하기'}
           </button>
         </div>
       )}
-      {!locked && miss && (
-        <div className="feedback no">
-          <div className="small">
-            정답과 비교했어요. <span className="tok-miss inline">빨간 단어</span>가 빠졌거나 달라요.
-          </div>
-          <Diff r={miss} />
-          <div className="row">
-            <button className="btn ghost" onClick={() => onResult(false, input)}>
-              틀렸어요
+      {grade && (
+        <div className={`feedback ${grade.ok ? 'ok' : 'no'}`}>
+          {!grade.ok && (
+            <>
+              <div className="small">
+                정답과 비교했어요. <span className="tok-miss inline">빨간 단어</span>가 빠졌거나 달라요.
+              </div>
+              <Diff r={gradeDictation(en, input)} />
+            </>
+          )}
+          {!(locked && grade.textOnly) && <WritingGradeNote g={grade} onRetry={check} onCredit={() => onResult(true, input)} />}
+          {!locked && (
+            <button className="btn" onClick={() => onResult(false, input)} disabled={busy}>
+              정답 보기 →
             </button>
-            <button className="btn ghost" onClick={() => onResult(true, input)}>
-              뜻이 같게 맞게 썼어요
-            </button>
-          </div>
+          )}
         </div>
       )}
     </>
