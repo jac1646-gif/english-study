@@ -118,18 +118,22 @@ export function WordsBlock({
   ans,
   set,
   review,
+  only,
 }: {
   text: string
   prefix: string
   ans: Record<string, string | number>
   set?: (k: string, v: string) => void
   review?: boolean
+  /** 이 빈칸만 문제로 내고 나머지는 채워서 보여 준다 */
+  only?: number
 }) {
   const pieces = useMemo(() => parseWords(text), [text])
   return (
     <p className="mock-words">
       {pieces.map((p, i) => {
         if (p.kind === 'text') return <span key={i}>{p.text}</span>
+        if (only != null && p.n !== only) return <span key={i}>{p.shown + p.missing}</span>
         const k = `${prefix}b${p.n}`
         const v = String(ans[k] ?? '')
         const ok = v.trim().toLowerCase() === p.missing.toLowerCase()

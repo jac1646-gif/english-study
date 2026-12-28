@@ -13,7 +13,7 @@ import { logSession } from '../lib/log'
 import { useSettings } from '../lib/settings'
 import { hasUkVoice, speak, type Accent } from '../lib/speech'
 import { markListened, pickListenItems } from '../lib/listening'
-import { MODEL_CATEGORY, recordMistake, saveModelAnswer } from '../lib/srs'
+import { MODEL_CATEGORY, recordMistake, saveModelAnswer, recordSpokenFix } from '../lib/srs'
 import { listen, sttSupported } from '../lib/stt'
 import { useStudyTimer } from '../lib/useStudyTimer'
 import { repeatRateFrom } from '../lib/speakingRate'
@@ -520,8 +520,7 @@ function Interview({ topic, onExit }: { topic: InterviewTopic; onExit: () => voi
       setFb(f)
       for (const a of f.answers)
         for (const c of a.corrections)
-          await recordMistake({
-            kind: 'conversation',
+          await recordSpokenFix({
             prompt: c.original,
             answer: c.fixed,
             userAnswer: c.original,
@@ -671,7 +670,7 @@ function SaveModelButtons({ question, answer, said }: { question: string; answer
       db.mistakes
         .where('kind')
         .anyOf('writing', 'repeat')
-        .filter((m) => m.category === MODEL_CATEGORY && m.answer === answer)
+        .filter((m) => m.category === MODEL_CATEGORY && (m.whole ?? m.answer) === answer)
         .toArray(),
     [answer],
   )

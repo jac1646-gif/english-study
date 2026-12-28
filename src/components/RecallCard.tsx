@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { type ListenItem, type Mistake } from '../db/db'
-import { stepsFor } from '../lib/recallSteps'
+import { stepFor } from '../lib/recallSteps'
 import { gradeDictation, type DictationResult } from '../lib/dictation'
 import { gradeWriting, type WritingGrade } from '../lib/gradeWriting'
 import { shuffle } from '../lib/questions'
@@ -23,11 +23,6 @@ const MODE_LABEL: Record<Mode, string> = {
   type: '⌨️ 영어로 쓰기',
 }
 const MAX_TRIES = 3
-
-/** 문장 나누기 (AI 번역이 없을 때) */
-function splitSentences(text: string): string[] {
-  return (text.match(/[^.!?]+[.!?]*/g) ?? [text]).map((s) => s.trim()).filter(Boolean)
-}
 
 /** 첫 글자 힌트: I w___ t_ s_____. */
 function firstLetters(en: string): string {
@@ -54,9 +49,8 @@ export function RecallCard({
   total?: number
   onDone: (ok: boolean, user: string) => void
 }) {
-  const [steps, setSteps] = useState<Step[] | null>(null)
-  const [si, setSi] = useState(0)
-  const [results, setResults] = useState<{ ok: boolean; user: string }[]>([])
+  const [step, setStep] = useState<Step | null>(null)
+  const [result, setResult] = useState<{ ok: boolean; user: string } | null>(null)
   /** 문제 확인에서 내 답도 맞다고 나옴 */
   const [credit, setCredit] = useState(false)
   const [modeOverride, setModeOverride] = useState<Mode | null>(null)
@@ -66,47 +60,28 @@ export function RecallCard({
 
   useEffect(() => {
     let alive = true
-    ;(async () => {
-      let s: Step[] | null = await stepsFor(m, li)
-      if (!s) {
-        s = splitSentences(m.answer).map((en) => ({ en, ko: '' }))
-      }
-      if (alive) setSteps(s)
-    })()
+    void stepFor(m, li).then((s) => alive && setStep(s))
     return () => {
       alive = false
     }
   }, [m, li])
 
-  if (!steps)
+  if (!step)
     return (
       <div className="card question window pink">
         <p className="muted">문제를 준비하는 중… (한국어 해석을 만들고 있어요)</p>
       </div>
     )
 
-  const step = steps[si]
   // 담은 방식 그대로: 라이팅으로 담은 건 쓰기, 스피킹(회화·모범 답변 말하기)은 말하기
   let mode: Mode = writing || !stt ? 'type' : 'speak'
   if (modeOverride) mode = modeOverride
-  const answered = results.length > si
-  const last = si + 1 >= steps.length
-  const wrong = results.filter((r) => !r.ok).length
-  const allowWrong = Math.floor(steps.length / 3)
-  const finalOk = wrong <= allowWrong
+  const answered = result != null
 
   function report(ok: boolean, user: string) {
     if (answered) return
-    setResults([...results, { ok, user }])
-    if (ok) speak(step.en, 0.9)
-  }
-  function next() {
-    if (last) {
-      onDone(finalOk || credit, results.map((r) => r.user).join(' / '))
-      return
-    }
-    setModeOverride(null)
-    setSi(si + 1)
+    setResult({ ok, user })
+    if (ok) speak(step!.en, 0.9)
   }
 
   const kindTag = m.kind === 'repeat' ? (model ? '모범 답변' : '따라 말하기') : m.kind === 'conversation' ? '회화' : '모범 답변'
@@ -118,8 +93,7 @@ export function RecallCard({
           {kindTag} · {MODE_LABEL[mode]}
         </span>
         <span className="muted">
-          {steps.length > 1 && `문장 ${si + 1}/${steps.length}`}
-          {index != null && total != null && ` · ${index + 1} / ${total}`}
+          {index != null && total != null && `${index + 1} / ${total}`}
         </span>
       </div>
 
@@ -144,17 +118,17 @@ export function RecallCard({
         </p>
       )}
 
-      <Hints key={`h${si}`} m={m} en={step.en} model={model} open={!step.ko} />
+      <Hints m={m} en={step.en} model={model} open={!step.ko} />
 
-      {mode === 'order' && <OrderStep key={`o${si}`} en={step.en} locked={answered} onResult={report} />}
-      {mode === 'type' && <TypeStep key={`t${si}`} en={step.en} ko={step.ko} locked={answered} onResult={report} />}
+      {mode === 'order' && <OrderStep en={step.en} locked={answered} onResult={report} />}
+      {mode === 'type' && <TypeStep en={step.en} ko={step.ko} locked={answered} onResult={report} />}
       {mode === 'speak' && (
-        <SpeakStep key={`s${si}`} en={step.en} locked={answered} onResult={report} onSwitch={() => setModeOverride('type')} />
+        <SpeakStep en={step.en} locked={answered} onResult={report} onSwitch={() => setModeOverride('type')} />
       )}
 
-      {answered && (
-        <div className={`feedback ${results[si].ok ? 'ok' : 'no'}`}>
-          <b>{results[si].ok ? '정답이에요! 🎉' : '아쉬워요 😢'}</b>
+      {result && (
+        <div className={`feedback ${result.ok ? 'ok' : 'no'}`}>
+          <b>{result.ok ? '정답이에요! 🎉' : '아쉬워요 😢'}</b>
           <div>
             정답: <b>{step.en}</b>
             <button className="icon-btn" onClick={() => speak(step.en)} title="듣기">
@@ -162,24 +136,11 @@ export function RecallCard({
             </button>
           </div>
           {step.ko && <div className="muted">{step.ko}</div>}
-          {last && m.note && m.kind !== 'repeat' && <div className="muted small note-text">{m.note}</div>}
-          {last && steps.length > 1 && (
-            <div className="small">
-              {steps.length}문장 중 {steps.length - wrong}개 맞음 →{' '}
-              <b>{finalOk ? '이번 복습 통과!' : '내일 다시 나와요'}</b>
-            </div>
-          )}
-          <button className="btn" onClick={next} autoFocus>
-            {last ? '다음 →' : '다음 문장 →'}
+          {m.note && m.kind !== 'repeat' && <div className="muted small note-text">{m.note}</div>}
+          <button className="btn" onClick={() => onDone(result.ok || credit, result.user)} autoFocus>
+            다음 →
           </button>
-          {last && (
-            <ProblemCheck
-              target={() => mistakeTarget(m)}
-              user={results.map((r) => r.user).join(' ')}
-              correct={finalOk}
-              onCredit={() => setCredit(true)}
-            />
-          )}
+          <ProblemCheck target={() => mistakeTarget(m)} user={result.user} correct={result.ok} onCredit={() => setCredit(true)} />
         </div>
       )}
     </div>

@@ -117,6 +117,9 @@ function mistakeKeys(m: Mistake): RoutineKey[] {
   return []
 }
 
+/** 한 답변이나 문단에서 여러 문제로 나눠 담은 오답은 하나로 센다 */
+const sourceOf = (m: Mistake) => (m.whole ? `${m.kind}:${m.whole}` : m.quizKey?.includes('#w') ? m.quizKey.split('#')[0] : m.id)
+
 /* ───────── 추천 ───────── */
 
 export interface Advice {
@@ -153,7 +156,7 @@ function advise(key: RoutineKey, i: RecommendInput, past: Session[], active: Mis
   const scored = mine.filter((s) => s.date >= from && s.total)
   const total = scored.reduce((a, s) => a + s.total!, 0)
   const acc = total >= 5 ? scored.reduce((a, s) => a + (s.correct ?? 0), 0) / total : null
-  const wrong = active.filter((m) => mistakeKeys(m).includes(key)).length
+  const wrong = new Set(active.filter((m) => mistakeKeys(m).includes(key)).map(sourceOf)).size
   const last = mine.reduce((a, s) => (s.date > a ? s.date : a), '')
   const gap = last ? daysBetween(last, i.date) : null
 

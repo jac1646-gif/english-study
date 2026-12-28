@@ -12,13 +12,13 @@ import { DictationCard, ResponseCard } from '../components/ListeningCards'
 import { BookReviewCard } from '../book/BookReviewCard'
 import { go } from '../App'
 import { QuizPanel, type QuizResult } from '../components/QuizPanel'
-import { findQuiz, questionsOf, type QuizSet } from '../lib/quiz'
+import { blanksOf, findQuiz, questionsOf, type QuizPart, type QuizSet } from '../lib/quiz'
 import { QuestionCard } from '../components/QuestionCard'
 import { formatKoDate, today } from '../lib/date'
 import { countReview, logSession, markReviewDone, REVIEW_SET } from '../lib/log'
 import { canAsk, makeQuestion, TEST_LABEL, type Question } from '../lib/questions'
 import { gradeWriting, type WritingGrade } from '../lib/gradeWriting'
-import { dueMistakes, GRADUATE_STREAK, MODEL_CATEGORY, recordMistake, reviewResult } from '../lib/srs'
+import { dueMistakes, GRADUATE_STREAK, MODEL_CATEGORY, recordMistake, recordSpokenFix, reviewResult } from '../lib/srs'
 import { useStudyTimer } from '../lib/useStudyTimer'
 
 const KIND_LABEL: Record<MistakeKind, string> = {
@@ -34,7 +34,7 @@ const KIND_LABEL: Record<MistakeKind, string> = {
   book: '내 책',
 }
 
-type Item = { m: Mistake; q?: Question; li?: ListenItem; si?: SentenceItem; quiz?: { item: QuizSet; part: number | 'w' } }
+type Item = { m: Mistake; q?: Question; li?: ListenItem; si?: SentenceItem; quiz?: { item: QuizSet; part: QuizPart } }
 
 export function ReviewPage({ mode }: { mode: 'review' | 'notebook' }) {
   return mode === 'review' ? <ReviewSession /> : <Notebook />
@@ -78,9 +78,10 @@ function ReviewSession() {
           out.push({ m })
         }
       }
-      setItems(out)
+      const list = spreadBlanks(out)
+      setItems(list)
       setTodayCount((await db.days.get(today()))?.reviewCount ?? 0)
-      prefetchFor(out.slice(0, REVIEW_SET))
+      prefetchFor(list.slice(0, REVIEW_SET))
     })()
   }, [])
 
@@ -230,7 +231,7 @@ function ReviewSession() {
         <QuizPanel
           key={it.m.id}
           item={it.quiz.item}
-          only={it.quiz.part === 'w' ? undefined : it.quiz.part}
+          only={it.quiz.part}
           head={`${idx - setStart + 1} / ${setSize}`}
           onDone={(r) => onAnswer(r.ok, quizAnswer(it.quiz!, r))}
         />
@@ -252,9 +253,29 @@ function ReviewSession() {
   )
 }
 
+/** 같은 문단의 빈칸끼리는 떨어뜨린다. 한 문제에서 채워 보여 준 단어가 바로 다음 문제의 정답이 되지 않게 */
+function spreadBlanks(list: Item[]): Item[] {
+  const GAP = 6
+  const seen = new Map<string, number>()
+  return list
+    .map((x, i) => {
+      if (typeof x.quiz?.part !== 'string') return { x, at: i }
+      const k = seen.get(x.quiz.item.id) ?? 0
+      seen.set(x.quiz.item.id, k + 1)
+      return { x, at: i + k * GAP }
+    })
+    .sort((a, b) => a.at - b.at)
+    .map((r) => r.x)
+}
+
 /** 오답 노트의 '마지막 내 답'에 남길 글 */
-function quizAnswer(quiz: { item: QuizSet; part: number | 'w' }, r: QuizResult): string {
+function quizAnswer(quiz: { item: QuizSet; part: QuizPart }, r: QuizResult): string {
   if (quiz.part === 'w') return `${r.correct} / ${r.total}`
+  if (typeof quiz.part === 'string') {
+    const n = Number(quiz.part.slice(1))
+    const set = quiz.item.set
+    return r.typed[n] && set.kind === 'words' ? blanksOf(set.text)[n].shown + r.typed[n] : '(빈칸)'
+  }
   const picked = r.picked[quiz.part]
   return picked == null ? '' : questionsOf(quiz.item.set)[quiz.part].options[picked]
 }
@@ -359,7 +380,9 @@ function AddMistakeForm({ onClose }: { onClose: () => void }) {
 
   async function save() {
     if (!prompt.trim() || !answer.trim()) return
-    await recordMistake({ kind, prompt: prompt.trim(), answer: answer.trim(), note: note.trim() || undefined, category })
+    const row = { prompt: prompt.trim(), answer: answer.trim(), note: note.trim() || undefined, category }
+    if (kind === 'conversation') await recordSpokenFix(row)
+    else await recordMistake({ kind, ...row })
     setPrompt('')
     setAnswer('')
     setNote('')

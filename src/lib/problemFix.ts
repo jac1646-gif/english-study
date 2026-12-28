@@ -10,6 +10,8 @@ import { MINI_TESTS } from '../data/miniTests'
 import { MOCK_TESTS, parseWords, type BuildItem, type ListeningSet, type MockTest, type ReadingSet } from '../data/mockTests'
 import { READING_ALL } from '../data/reading'
 import { normText } from './dedupe'
+import { blanksOf, blankText, type QuizPart } from './quiz'
+import { splitSentences } from './sentences'
 import { makeBlank, TEST_LABEL, type Question } from './questions'
 import { forgetSteps } from './recallSteps'
 import { MODEL_CATEGORY } from './srs'
@@ -114,6 +116,12 @@ async function replaceEverywhere(old: string, next: string, ko?: string): Promis
   const key = normText(old)
   if (!key) return
   const hit = (s: string | undefined) => !!s && normText(s) === key
+  /** 여러 문장짜리 글 속의 한 문장이면 그 문장만 바꾼다 */
+  const swap = (s: string) => {
+    if (hit(s)) return next
+    const parts = splitSentences(s)
+    return parts.some(hit) ? parts.map((p) => (hit(p) ? next : p)).join(' ') : s
+  }
   await db.transaction('rw', db.mistakes, db.listening, db.sessions, async () => {
     const own = await db.mistakes
       .filter((m) => (m.kind === 'writing' || m.kind === 'conversation' || (m.kind === 'repeat' && m.category === MODEL_CATEGORY)) && hit(m.answer))
@@ -123,6 +131,10 @@ async function replaceEverywhere(old: string, next: string, ko?: string): Promis
       // 한국어 해석(steps)은 다음 복습 때 고친 문장으로 새로 만든다
       await db.mistakes.update(m.id!, { answer: next, steps: undefined })
     }
+    // 문장마다 나눠 담은 답변은 나누기 전 글도 맞춰 둔다 (이미 담았는지 확인할 때 인터뷰 기록과 비교한다)
+    await db.mistakes.filter((m) => !!m.whole && swap(m.whole) !== m.whole).modify((m) => {
+      m.whole = swap(m.whole!)
+    })
     for (const x of await db.listening.filter((x) => x.type !== 'response' && hit(x.text)).toArray()) {
       if (x.type === 'model') await db.listening.update(x.id!, { text: next })
       else if (ko) await saveListen(x.id!, { text: next, ko })
@@ -130,8 +142,9 @@ async function replaceEverywhere(old: string, next: string, ko?: string): Promis
     for (const s of await db.sessions.where('activity').equals('conversation').toArray()) {
       const p = s.payload as InterviewLog | undefined
       const answers = p?.feedback?.answers
-      if (!answers?.some((a) => hit(a.better) || hit(a.upgraded))) continue
-      const fixed = answers.map((a) => ({ ...a, better: hit(a.better) ? next : a.better, upgraded: hit(a.upgraded) ? next : a.upgraded }))
+      if (!answers) continue
+      const fixed = answers.map((a) => ({ ...a, better: a.better && swap(a.better), upgraded: a.upgraded && swap(a.upgraded) }))
+      if (fixed.every((a, i) => a.better === answers[i].better && a.upgraded === answers[i].upgraded)) continue
       await db.sessions.update(s.id!, { payload: { ...p, feedback: { ...p!.feedback, answers: fixed } } })
     }
   })
@@ -150,7 +163,8 @@ function overlap(a: string, b: string): number {
  */
 export async function matchSplitPairs(): Promise<void> {
   if ((await db.settings.get('pairsMatched'))?.value) return
-  const models = await db.mistakes.filter((m) => m.category === MODEL_CATEGORY).toArray()
+  // 문장마다 나눈 답변은 연동한 뒤에 담은 것이라 볼 필요가 없다
+  const models = await db.mistakes.filter((m) => m.category === MODEL_CATEGORY && !m.whole).toArray()
   for (const s of models.length ? await db.sessions.where('activity').equals('conversation').toArray() : [])
     for (const a of (s.payload as InterviewLog | undefined)?.feedback?.answers ?? []) {
       const stored = [a.better, a.upgraded ?? ''].filter(Boolean)
@@ -251,7 +265,7 @@ export function mistakeTarget(m: Mistake): ProblemTarget {
     rules: `- answer는 정답으로 외울 영어. 원래 뜻과 내용, 문장 수를 지키고 ${spoken ? '실제 대화에서 쓰는 구어체로' : '글에 어울리게'}.${model ? '' : '\n- note는 왜 이렇게 고치는지 한국어 설명.'}`,
     current: { answer: m.answer, ...(model ? {} : { note: m.note ?? '' }) },
     labels: { answer: '정답', note: '설명' },
-    context: model ? `질문: ${m.prompt}` : `학습자가 처음에 쓴 틀린 문장: ${m.prompt}`,
+    context: [model ? `질문: ${m.prompt}` : `학습자가 처음에 쓴 틀린 문장: ${m.prompt}`, m.whole && `answer는 이 글의 한 문장이다: ${m.whole}`].filter(Boolean).join('\n'),
     canCredit: true,
     validate: (n) => (str(n.answer) ? null : 'answer가 비어 있음'),
     apply: async (n) => {
@@ -354,7 +368,7 @@ async function syncQuizMistakes(s: QuizLike, qi: number, f: { prompt?: string; a
 }
 
 /** lib/quiz.ts의 오답 열쇠. 미니 모의고사는 "mini1:r0#2"처럼 모듈 번호가 없다 */
-function quizKeyOf(s: QuizLike, part: number | 'w'): string | null {
+function quizKeyOf(s: QuizLike, part: QuizPart): string | null {
   const id = idOf.get(s)
   return id ? `${id.replace(/:([rl])0-/, ':$1')}#${part}` : null
 }
@@ -379,7 +393,18 @@ export function quizTarget(s: QuizLike, qi: number): ProblemTarget {
       passage,
       canCredit: true,
       validate: (n) => checkText(s, str(n.passage)),
-      apply: (n) => saveFixed(s, textChange(n)),
+      apply: async (n) => {
+        await saveFixed(s, textChange(n))
+        // 빈칸마다 담아 둔 오답의 정답도 고친 지문에 맞춘다
+        for (const b of blanksOf(s.text)) {
+          const key = quizKeyOf(s, `w${b.n}`)
+          await db.mistakes
+            .filter((m) => !!key && m.quizKey === key)
+            .modify((m) => {
+              Object.assign(m, blankText(m.prompt.match(/^\[(.*?)\]/)?.[1] ?? '', b))
+            })
+        }
+      },
     }
   if (s.kind === 'response')
     return {
@@ -486,7 +511,8 @@ async function dropNew(ms: Mistake[]): Promise<void> {
 }
 export async function dropQuizMistake(s: QuizLike, qi: number): Promise<void> {
   const key = quizKeyOf(s, s.kind === 'words' ? 'w' : qi)
-  if (key) await dropNew(await db.mistakes.filter((m) => m.quizKey === key).toArray())
+  // 단어 완성은 틀린 빈칸마다 담겨 있다 (#w0, #w1, …)
+  if (key) await dropNew(await db.mistakes.filter((m) => m.quizKey === key || (s.kind === 'words' && !!m.quizKey?.startsWith(key))).toArray())
 }
 export async function dropBuildMistake(b: BuildItem): Promise<void> {
   const row = await db.sentences.filter((x) => normText(x.answer) === normText(buildAnswer(b))).first()

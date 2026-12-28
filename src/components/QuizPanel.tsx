@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CheckedQ, Choices, DailyText, WordsBlock, setLines } from './QuizParts'
 import { ProblemCheck } from './ProblemCheck'
 import { quizTarget } from '../lib/problemFix'
-import { blanksOf, isListening, questionsOf, sameLetters, WORDS_PASS, type QuizSet } from '../lib/quiz'
+import { blanksOf, isListening, questionsOf, sameLetters, WORDS_PASS, type QuizPart, type QuizSet } from '../lib/quiz'
 import { speak, speakSeq } from '../lib/speech'
 
 export interface QuizResult {
@@ -26,15 +26,18 @@ export function QuizPanel({
   onDone,
 }: {
   item: QuizSet
-  /** 복습: 이 번호의 질문만 */
-  only?: number
+  /** 복습: 이 질문이나 빈칸만 */
+  only?: QuizPart
   head?: string
   onDone: (r: QuizResult) => void
 }) {
   const set = item.set
   const all = questionsOf(set)
-  const shown = all.map((_, i) => i).filter((i) => only == null || i === only)
-  const blanks = set.kind === 'words' ? blanksOf(set.text) : []
+  const shown = all.map((_, i) => i).filter((i) => typeof only !== 'number' || i === only)
+  const allBlanks = set.kind === 'words' ? blanksOf(set.text) : []
+  const oneBlank = typeof only === 'string' && only !== 'w' ? Number(only.slice(1)) : undefined
+  const blanks = allBlanks.filter((b) => oneBlank == null || b.n === oneBlank)
+  const typedOf = (b: { n: number }) => String(ans[`b${b.n}`] ?? '')
   const [ans, setAns] = useState<Record<string, string | number>>({})
   const [result, setResult] = useState<QuizResult | null>(null)
   /** 문제 확인에서 내 답도 맞다고 나온 질문 (단어 완성 문단은 -1) */
@@ -47,9 +50,9 @@ export function QuizPanel({
 
   function check() {
     const picked = all.map((_, i) => ans[`q${i}`] as number | undefined)
-    const typed = blanks.map((b) => String(ans[`b${b.n}`] ?? ''))
+    const typed = allBlanks.map(typedOf)
     const right = shown.filter((i) => picked[i] === all[i].answer)
-    const correct = set.kind === 'words' ? blanks.filter((b, i) => sameLetters(typed[i], b.missing)).length : right.length
+    const correct = set.kind === 'words' ? blanks.filter((b) => sameLetters(typed[b.n], b.missing)).length : right.length
     const total = set.kind === 'words' ? blanks.length : shown.length
     setResult({ picked, typed, right, correct, total, ok: set.kind === 'words' ? correct >= total * WORDS_PASS : correct === total })
     top.current?.scrollIntoView({ block: 'start' })
@@ -66,7 +69,7 @@ export function QuizPanel({
     onDone({ ...r, picked, correct, ok: correct === r.total })
   }
 
-  const wrongBlanks = result ? blanks.filter((b, i) => !sameLetters(result.typed[i], b.missing)) : []
+  const wrongBlanks = result ? blanks.filter((b) => !sameLetters(result.typed[b.n], b.missing)) : []
 
   return (
     <div ref={top} className={`card window ${isListening(set) ? 'orange' : 'blue'} mock-set quiz-panel`}>
@@ -86,13 +89,19 @@ export function QuizPanel({
 
       {set.kind === 'words' && (
         <>
-          {!result && <p className="muted small">빈칸에 나머지 글자를 채워 단어를 완성하세요. 첫 문장과 마지막 문장은 온전하니 먼저 읽고 주제를 잡아요.</p>}
-          <WordsBlock text={set.text} prefix="" ans={ans} set={(k, v) => setAns((a) => ({ ...a, [k]: v }))} review={!!result} />
+          {!result && (
+            <p className="muted small">
+              {oneBlank != null
+                ? '전에 틀린 단어예요. 빈칸에 나머지 글자를 채워 단어를 완성하세요.'
+                : '빈칸에 나머지 글자를 채워 단어를 완성하세요. 첫 문장과 마지막 문장은 온전하니 먼저 읽고 주제를 잡아요.'}
+            </p>
+          )}
+          <WordsBlock text={set.text} prefix="" ans={ans} set={(k, v) => setAns((a) => ({ ...a, [k]: v }))} review={!!result} only={oneBlank} />
           {wrongBlanks.length > 0 && (
             <div className="chips">
               {wrongBlanks.map((b) => (
                 <span key={b.n} className="chip">
-                  {b.n + 1}번 <span className="bad-text">{b.shown}{String(ans[`b${b.n}`] ?? '') || '___'}</span> → <b>{b.shown + b.missing}</b>
+                  {oneBlank == null && `${b.n + 1}번 `}<span className="bad-text">{b.shown}{typedOf(b) || '___'}</span> → <b>{b.shown + b.missing}</b>
                 </span>
               ))}
             </div>
@@ -100,7 +109,7 @@ export function QuizPanel({
           {result && (
             <ProblemCheck
               target={() => quizTarget(set, 0)}
-              user={blanks.map((b) => b.shown + (String(ans[`b${b.n}`] ?? '') || '___')).join(', ')}
+              user={blanks.map((b) => b.shown + (typedOf(b) || '___')).join(', ')}
               correct={result.ok}
               onCredit={() => setCredit((c) => new Set(c).add(-1))}
               onChange={() => redraw((n) => n + 1)}
