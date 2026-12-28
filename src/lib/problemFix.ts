@@ -101,6 +101,74 @@ async function saveListen(id: number, n: Partial<ListenItem>): Promise<void> {
     })
 }
 
+/** 인터뷰 기록에 남은 AI 피드백 (모범 답변·추천 답변) */
+type InterviewLog = { feedback?: { answers: { question: string; said: string; better: string; upgraded?: string }[] } }
+
+/**
+ * 같은 영어 문장이 여러 문제에 들어 있으면 모두 함께 고쳐서 정답이 서로 달라지지 않게 한다.
+ * - 라이팅·스피킹 두 가지로 담은 모범 답변, 회화·작문 첨삭
+ * - 받아쓰기와 따라 말하기에 함께 있는 문장 (새 해석을 알 때만)
+ * - 지난 인터뷰 기록의 모범 답변 (나중에 다른 쪽으로 담아도 고친 문장이 담기도록)
+ */
+async function replaceEverywhere(old: string, next: string, ko?: string): Promise<void> {
+  const key = normText(old)
+  if (!key) return
+  const hit = (s: string | undefined) => !!s && normText(s) === key
+  await db.transaction('rw', db.mistakes, db.listening, db.sessions, async () => {
+    const own = await db.mistakes
+      .filter((m) => (m.kind === 'writing' || m.kind === 'conversation' || (m.kind === 'repeat' && m.category === MODEL_CATEGORY)) && hit(m.answer))
+      .toArray()
+    for (const m of own) {
+      forgetSteps(m.id!)
+      // 한국어 해석(steps)은 다음 복습 때 고친 문장으로 새로 만든다
+      await db.mistakes.update(m.id!, { answer: next, steps: undefined })
+    }
+    for (const x of await db.listening.filter((x) => x.type !== 'response' && hit(x.text)).toArray()) {
+      if (x.type === 'model') await db.listening.update(x.id!, { text: next })
+      else if (ko) await saveListen(x.id!, { text: next, ko })
+    }
+    for (const s of await db.sessions.where('activity').equals('conversation').toArray()) {
+      const p = s.payload as InterviewLog | undefined
+      const answers = p?.feedback?.answers
+      if (!answers?.some((a) => hit(a.better) || hit(a.upgraded))) continue
+      const fixed = answers.map((a) => ({ ...a, better: hit(a.better) ? next : a.better, upgraded: hit(a.upgraded) ? next : a.upgraded }))
+      await db.sessions.update(s.id!, { payload: { ...p, feedback: { ...p!.feedback, answers: fixed } } })
+    }
+  })
+}
+
+/** 두 문장에 함께 들어 있는 단어 비율 (0~1) */
+function overlap(a: string, b: string): number {
+  const x = new Set(normText(a).split(' '))
+  const y = new Set(normText(b).split(' '))
+  return [...x].filter((w) => y.has(w)).length / Math.max(x.size, y.size)
+}
+
+/**
+ * 연동하기 전에 라이팅·스피킹 중 한쪽만 고쳐서 정답이 달라진 모범 답변을 고친 쪽으로 맞춘다 (한 번만).
+ * 인터뷰 기록에 남은 원래 답변과 비교해, 원래 그대로인 쪽과 고친 쪽이 분명할 때만 바꾼다.
+ */
+export async function matchSplitPairs(): Promise<void> {
+  if ((await db.settings.get('pairsMatched'))?.value) return
+  const models = await db.mistakes.filter((m) => m.category === MODEL_CATEGORY).toArray()
+  for (const s of models.length ? await db.sessions.where('activity').equals('conversation').toArray() : [])
+    for (const a of (s.payload as InterviewLog | undefined)?.feedback?.answers ?? []) {
+      const stored = [a.better, a.upgraded ?? ''].filter(Boolean)
+      const note = a.said ? `질문: ${a.question}\n내 대답: ${a.said}` : `질문: ${a.question}`
+      const mine = models.filter((m) => m.note === note)
+      const edited = mine.filter((m) => !stored.some((x) => normText(x) === normText(m.answer)))
+      for (const x of stored) {
+        const same = mine.filter((m) => normText(m.answer) === normText(x))
+        if (same.length !== 1) continue
+        const pair = edited.filter(
+          (m) => m.kind !== same[0].kind && overlap(m.answer, x) >= 0.4 && stored.every((y) => y === x || overlap(m.answer, y) < overlap(m.answer, x)),
+        )
+        if (pair.length === 1) await replaceEverywhere(x, pair[0].answer)
+      }
+    }
+  await db.settings.put({ key: 'pairsMatched', value: true })
+}
+
 const checkLine = (n: Fields) =>
   str(n.text).split(/\s+/).length < 3 ? 'text가 너무 짧음' : !hasKo(str(n.ko)) ? 'ko가 한국어 해석이 아님' : null
 
@@ -134,7 +202,8 @@ export function listenTarget(it: ListenItem): ProblemTarget {
     canCredit: false,
     validate: checkLine,
     apply: async (n) => {
-      if (it.id != null) await saveListen(it.id, { text: str(n.text), ko: str(n.ko) })
+      const row = it.id != null && (await db.listening.get(it.id))
+      if (row) await replaceEverywhere(row.text, str(n.text), str(n.ko))
     },
   }
 }
@@ -186,11 +255,10 @@ export function mistakeTarget(m: Mistake): ProblemTarget {
     canCredit: true,
     validate: (n) => (str(n.answer) ? null : 'answer가 비어 있음'),
     apply: async (n) => {
-      if (m.id == null) return
-      forgetSteps(m.id)
-      // 한국어 해석(steps)은 다음 복습 때 고친 문장으로 새로 만든다
-      await db.mistakes.update(m.id, { answer: str(n.answer), steps: undefined, ...(model ? {} : { note: str(n.note) || undefined }) })
-      if (m.kind === 'repeat' && m.refId != null) await db.listening.update(m.refId, { text: str(n.answer) })
+      const row = m.id != null && (await db.mistakes.get(m.id))
+      if (!row) return
+      await replaceEverywhere(row.answer, str(n.answer))
+      if (!model) await db.mistakes.update(m.id!, { note: str(n.note) || undefined })
     },
   }
 }
@@ -405,7 +473,7 @@ export function repeatLineTarget(r: Repeat, k: number): ProblemTarget {
       const put = (a: string[], v: string) => a.map((x, i) => (i === k ? v : x))
       await saveFixed(r, { lines: put(r.lines, str(n.text)), ...(ko ? { ko: put(r.ko!, str(n.ko)) } : {}) })
       const row = await db.listening.filter((x) => x.type === 'repeat' && normText(x.text) === normText(old)).first()
-      if (row?.id != null) await saveListen(row.id, { text: str(n.text), ...(ko ? { ko: str(n.ko) } : {}) })
+      if (row) await replaceEverywhere(row.text, str(n.text), ko ? str(n.ko) : row.ko)
     },
   }
 }
