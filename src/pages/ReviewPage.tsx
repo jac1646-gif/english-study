@@ -104,6 +104,25 @@ function ReviewSession() {
     })
   }
 
+  /**
+   * 남은 문제를 저장된 내용으로 새로 읽는다.
+   * 앞에서 문제 오류 확인으로 고친 문장이 뒤에 나올 짝 문제에도 들어 있을 수 있다.
+   */
+  async function refresh(list: Item[], from: number): Promise<Item[]> {
+    return Promise.all(
+      list.map(async (x, i) =>
+        i < from
+          ? x
+          : {
+              ...x,
+              m: (await db.mistakes.get(x.m.id!)) ?? x.m,
+              ...(x.li && { li: (await db.listening.get(x.li.id!)) ?? x.li }),
+              ...(x.si && { si: (await db.sentences.get(x.si.id!)) ?? x.si }),
+            },
+      ),
+    )
+  }
+
   function nextSet() {
     const s = idx
     setSetStart(s)
@@ -130,13 +149,14 @@ function ReviewSession() {
     setCorrect(c)
     if (r.graduated) setGraduated(graduated + 1)
     setTodayCount(await countReview())
+    setItems(await refresh(items!, idx + 1))
     if (idx + 1 >= setEnd) await finishSet(c, setEnd - setStart, idx + 1 >= items!.length)
     setIdx(idx + 1)
   }
 
   /** 소리를 못 듣는 상황: 채점하지 않고 빼기 (다음 복습 때 다시 나와요) */
   async function skip() {
-    const rest = items!.filter((_, i) => i !== idx)
+    const rest = await refresh(items!.filter((_, i) => i !== idx), idx)
     setItems(rest)
     // 뒤에 남은 문제가 없어 세트가 여기서 끝나면 기록
     if (idx >= rest.length && idx > setStart) await finishSet(correct, idx - setStart, true)

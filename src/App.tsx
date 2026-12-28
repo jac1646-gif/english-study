@@ -7,7 +7,7 @@ import { ReadingPage } from './pages/ReadingPage'
 import { MockPage } from './pages/MockPage'
 import { RankingPage } from './pages/RankingPage'
 import { startDriveSync } from './lib/gdrive'
-import { loadProblemFixes } from './lib/problemFix'
+import { loadProblemFixes, matchSplitPairs } from './lib/problemFix'
 import { startBookDrive } from './lib/bookDrive'
 import { AiLoading } from './components/AiLoading'
 import { applyGraduateRuleIfNeeded, seedBankIfNeeded, seedExtraContentIfNeeded, seedIfNeeded, seedIntermediateContentIfNeeded, seedIntermediateIfNeeded, seedListeningIfNeeded, seedToefl2026IfNeeded, seedWritingIfNeeded } from './db/seed'
@@ -108,6 +108,7 @@ export default function App() {
       .then(seedToefl2026IfNeeded)
       .then(applyGraduateRuleIfNeeded)
       .then(loadProblemFixes)
+      .then(matchSplitPairs)
       .then(() => {
         setReady(true)
         startBookDrive()
