@@ -1,4 +1,4 @@
-import { db } from '../db/db'
+import { db, type Mistake } from '../db/db'
 import { MINI_TESTS } from '../data/miniTests'
 import { parseWords, type ListeningSet, type MC, type ReadingSet } from '../data/mockTests'
 import { READING_ALL } from '../data/reading'
@@ -52,8 +52,8 @@ export function blanksOf(text: string) {
 
 export const sameLetters = (a: string, b: string) => a.trim().toLowerCase() === b.toLowerCase()
 
-/** 문제 하나를 가리키는 열쇠: "ra03#2" (질문 번호) 또는 "rw01#w" (단어 완성 문단) */
-type QuizPart = number | 'w'
+/** 문제 하나를 가리키는 열쇠: "ra03#2" (질문 번호), "rw01#w3" (단어 완성의 빈칸 번호), "rw01#w" (단어 완성 문단 전체) */
+export type QuizPart = number | 'w' | `w${number}`
 const quizKey = (setId: string, part: QuizPart) => `${setId}#${part}`
 
 export function findQuiz(key: string | undefined): { item: QuizSet; part: QuizPart } | null {
@@ -62,6 +62,10 @@ export function findQuiz(key: string | undefined): { item: QuizSet; part: QuizPa
   const item = ALL.get(id)
   if (!item) return null
   if (p === 'w') return item.set.kind === 'words' ? { item, part: 'w' } : null
+  if (p.startsWith('w')) {
+    const n = Number(p.slice(1))
+    return item.set.kind === 'words' && blanksOf(item.set.text)[n] ? { item, part: `w${n}` } : null
+  }
   return questionsOf(item.set)[Number(p)] ? { item, part: Number(p) } : null
 }
 
@@ -88,25 +92,40 @@ export async function recordQuizMistake(item: QuizSet, qi: number, picked: numbe
   })
 }
 
-/** 단어 완성 문단: 통과하지 못했으면 틀린 단어와 함께 문단째 담는다 */
+type Blank = ReturnType<typeof blanksOf>[number]
+
+/** 단어 완성 빈칸 하나의 오답 노트 내용 */
+export const blankText = (name: string, b: Blank) => ({
+  prompt: `[${name}] 단어 완성: ${b.shown}${'_'.repeat(b.missing.length)}`,
+  answer: b.shown + b.missing,
+})
+
+function blankRow(item: QuizSet, b: Blank) {
+  const key = quizKey(item.id, `w${b.n}`)
+  return { kind: 'reading' as const, refId: keyId(key), quizKey: key, ...blankText(item.name, b), category: SECTION_NAME.words }
+}
+
+/** 단어 완성 문단: 통과하지 못했으면 틀린 빈칸마다 하나씩 담는다 */
 export async function recordWordsMistake(item: QuizSet, typed: string[]): Promise<void> {
   if (item.set.kind !== 'words') return
-  const missed = blanksOf(item.set.text).filter((b, i) => !sameLetters(typed[i] ?? '', b.missing))
-  const key = quizKey(item.id, 'w')
-  await recordMistake({
-    kind: 'reading',
-    refId: keyId(key),
-    quizKey: key,
-    prompt: `[${item.name}] 단어 완성`,
-    answer: missed.map((b) => b.shown + b.missing).join(', '),
-    userAnswer: `${typed.length - missed.length} / ${typed.length}`,
-    category: SECTION_NAME.words,
-  })
+  for (const [i, b] of blanksOf(item.set.text).entries())
+    if (!sameLetters(typed[i] ?? '', b.missing)) await recordMistake({ ...blankRow(item, b), userAnswer: typed[i] ? b.shown + typed[i] : '(빈칸)' })
+}
+
+/** 예전에 문단째 담은 단어 완성 오답을 그때 틀린 빈칸마다 하나로. 나눌 수 없으면 null */
+export function splitWordsMistake(m: Mistake): Mistake[] | null {
+  const quiz = m.kind === 'reading' ? findQuiz(m.quizKey) : null
+  if (quiz?.part !== 'w' || quiz.item.set.kind !== 'words') return null
+  const missed = new Set(m.answer.split(', '))
+  const rows = blanksOf(quiz.item.set.text)
+    .filter((b) => missed.has(b.shown + b.missing))
+    .map((b) => ({ ...m, id: undefined, ...blankRow(quiz.item, b), userAnswer: undefined }))
+  return rows.length ? rows : null
 }
 
 /* ───────── 미니 모의고사 채점 결과 → 오답 노트 ───────── */
 
-export async function recordMiniQuiz(testId: string, sec: 'r' | 'l', setIdx: number, part: QuizPart, answer: number | string[] | undefined): Promise<void> {
+export async function recordMiniQuiz(testId: string, sec: 'r' | 'l', setIdx: number, part: number | 'w', answer: number | string[] | undefined): Promise<void> {
   const item = ALL.get(miniSetId(testId, sec, setIdx))
   if (!item) return
   if (part === 'w') {

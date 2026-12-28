@@ -44,12 +44,14 @@ export interface Mistake {
   /** 단어 오답이면 word id. 다른 종류는 해당 기록 id */
   refId?: number
   testType?: TestType
-  /** 리딩·긴 듣기 오답이 가리키는 문제 (lib/quiz.ts의 quizKey). 내 책은 book:단원:번호 */
+  /** 리딩·긴 듣기 오답이 가리키는 문제 (lib/quiz.ts의 quizKey, 단어 완성은 빈칸마다 하나). 내 책은 book:단원:번호 */
   quizKey?: string
   /** 문제 (단어, 문장, 내가 쓴 틀린 문장 등) */
   prompt: string
   /** 정답 / 고친 문장 */
   answer: string
+  /** 여러 문장짜리 답변을 문장마다 나눠 담았으면 나누기 전 전체 답변 */
+  whole?: string
   /** 내가 쓴 답 */
   userAnswer?: string
   /** 한국어 설명 */
@@ -66,7 +68,7 @@ export interface Mistake {
   wrongCount: number
   graduated: 0 | 1
   lastReviewedAt?: number
-  /** 복습 문제용: 정답을 문장별로 나눈 영어와 한국어 해석 (처음 복습할 때 AI로 만들어 저장) */
+  /** 복습 문제용: 정답 영어와 한국어 해석 (처음 복습할 때 AI로 만들어 저장) */
   steps?: { en: string; ko: string }[]
 }
 

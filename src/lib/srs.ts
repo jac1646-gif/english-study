@@ -1,5 +1,6 @@
 import { db, type Mistake, type MistakeKind, type TestType } from '../db/db'
 import { addDays, today } from './date'
+import { splitSentences } from './sentences'
 
 /** 인터뷰 모범 답변을 오답 노트에 담은 것 */
 export const MODEL_CATEGORY = '모범 답변'
@@ -16,6 +17,7 @@ export interface NewMistake {
   quizKey?: string
   prompt: string
   answer: string
+  whole?: string
   userAnswer?: string
   note?: string
   category?: string
@@ -95,8 +97,7 @@ export async function reviewResult(
   return { graduated: false, nextDue }
 }
 
-/** 오늘 복습할 오답 (오늘 이전 마감 포함) */
-/** 인터뷰 모범 답변을 라이팅(써 보기) 또는 스피킹(따라 말하기) 복습으로 담는다 */
+/** 인터뷰 모범 답변을 라이팅(써 보기) 또는 스피킹(따라 말하기) 복습으로 담는다. 문장마다 따로 한 문제가 된다 */
 export async function saveModelAnswer(
   mode: 'writing' | 'speaking',
   question: string,
@@ -107,28 +108,41 @@ export async function saveModelAnswer(
   const dup = await db.mistakes
     .where('kind')
     .equals(kind)
-    .filter((m) => m.category === MODEL_CATEGORY && m.answer === answer)
+    .filter((m) => m.category === MODEL_CATEGORY && (m.whole ?? m.answer) === answer)
     .first()
   if (dup) return
   const note = said ? `질문: ${question}\n내 대답: ${said}` : `질문: ${question}`
-  if (mode === 'writing') {
-    await recordMistake({ kind: 'writing', prompt: question, answer, note, category: MODEL_CATEGORY })
-    return
-  }
-  const refId = await db.listening.add({
-    type: 'model',
-    text: answer,
-    ko: `질문: ${question}`,
-    source: 'ai',
-    seen: 0,
-    correct: 0,
-    createdAt: Date.now(),
+  const parts = splitSentences(answer)
+  await db.transaction('rw', db.mistakes, db.listening, async () => {
+    for (const text of parts) {
+      const row = { prompt: question, answer: text, whole: parts.length > 1 ? answer : undefined, note, category: MODEL_CATEGORY }
+      if (mode === 'writing') {
+        await recordMistake({ kind: 'writing', ...row })
+        continue
+      }
+      const refId = await db.listening.add({
+        type: 'model',
+        text,
+        ko: `질문: ${question}`,
+        source: 'ai',
+        seen: 0,
+        correct: 0,
+        createdAt: Date.now(),
+      })
+      await recordMistake({ kind: 'repeat', refId: refId as number, ...row })
+    }
   })
-  await recordMistake({ kind: 'repeat', refId: refId as number, prompt: question, answer, note, category: MODEL_CATEGORY })
 }
 
+/** 오늘 복습할 오답 (오늘 이전 마감 포함) */
 export async function dueMistakes(): Promise<Mistake[]> {
   const t = today()
   const list = await db.mistakes.where('dueDate').belowOrEqual(t).toArray()
   return list.filter((m) => !m.graduated)
+}
+
+/** 회화 첨삭: 고친 말이 여러 문장이면 문장마다 따로 담는다 */
+export async function recordSpokenFix(m: Omit<NewMistake, 'kind' | 'whole'>): Promise<void> {
+  const parts = splitSentences(m.answer)
+  for (const answer of parts) await recordMistake({ ...m, kind: 'conversation', answer, whole: parts.length > 1 ? m.answer : undefined })
 }

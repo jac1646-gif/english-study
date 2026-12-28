@@ -17,7 +17,7 @@ import { gradeDictation } from '../lib/dictation'
 import { logSession } from '../lib/log'
 import { getSettings } from '../lib/settings'
 import { getVolume, speakSeq } from '../lib/speech'
-import { recordMistake } from '../lib/srs'
+import { recordMistake, recordSpokenFix } from '../lib/srs'
 import { listen, sttSupported } from '../lib/stt'
 import { shuffle } from '../lib/questions'
 import { useStudyTimer } from '../lib/useStudyTimer'
@@ -882,8 +882,7 @@ function SpeakingSection({ test, onDone }: { test: MockTest; onDone: (r: Section
         fb = await gradeInterview(sp.interview.setting, sp.interview.questions.map((q, k) => ({ question: q, said: all[k] ?? '' })))
         for (const a of fb.answers)
           for (const c of a.corrections)
-            await recordMistake({
-              kind: 'conversation',
+            await recordSpokenFix({
               prompt: c.original,
               answer: c.fixed,
               userAnswer: c.original,

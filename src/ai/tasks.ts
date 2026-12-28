@@ -495,13 +495,14 @@ JSON 형식: {"ok":true,"heard":"...","words":[{"word":"...","issue":"...","how"
 }
 
 /** 복습용 번역을 여러 글 한 번에 (요청 수와 기다림을 줄인다). 결과는 글 순서대로 */
-export async function translateMany(texts: string[]): Promise<({ en: string; ko: string }[] | null)[]> {
+export async function translateMany(texts: { text: string; whole?: string }[]): Promise<({ en: string; ko: string }[] | null)[]> {
   const p = await getProvider()
   const out = await generateJson<{ items: { i: number; sentences: { en: string; ko: string }[] }[] }>(
     p,
     `아래 영어 글 각각을 문장 단위로 나누고, 각 문장을 한국인 영어 초보가 보고 영어로 다시 말해 볼 수 있도록 자연스러운 한국어로 번역해 줘.
 영어 문장(en)은 원문 그대로 한 글자도 바꾸지 마. 문장을 합치거나 빼지 마.
-${texts.map((t, i) => `[${i}] ${t}`).join('\n')}
+'참고'는 그 문장이 들어 있는 전체 글이야. 뜻을 정확히 알 때만 쓰고 번역해서 넣지 마.
+${texts.map((t, i) => `[${i}] ${t.text}${t.whole ? `\n    (참고: ${t.whole})` : ''}`).join('\n')}
 JSON 형식: {"items":[{"i":0,"sentences":[{"en":"...","ko":"..."}]}]}`,
     SYSTEM,
     { label: `복습 문제 ${texts.length}개를 준비하는 중 (한국어 해석 만들기)`, fast: true },
